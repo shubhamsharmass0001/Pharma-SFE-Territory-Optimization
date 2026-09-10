@@ -380,7 +380,7 @@ Pharma-SFE-Territory-Optimization/
 
 ```bash
 # Clone the repository
-git clone https://github.com/Hitanshubansal45/Pharma-SFE-Territory-Optimization.git
+git clone https://github.com/TheChoudhari/Pharma-SFE-Territory-Optimization.git
 
 cd Pharma-SFE-Territory-Optimization
 
