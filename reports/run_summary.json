@@ -1,0 +1,2045 @@
+{
+  "generated_at": "2026-12-28T12:56:55Z",
+  "seed": 42,
+  "is_synthetic": true,
+  "planning_quarter": "2025-01-01",
+  "as_of_date": "2024-12-31",
+  "data_provenance": {
+    "schema_version": "sfe_v1",
+    "seed": 42,
+    "currency": "USD",
+    "used_bundled_raw": true,
+    "planning_quarter": "2025-01-01",
+    "as_of_date": "2024-12-31",
+    "raw_date_range": "2023-01-01 .. 2024-12-01",
+    "sfe_v1_quarter_range": "2021-01-01 .. 2024-10-01",
+    "n_territories": 50,
+    "n_reps": 80,
+    "n_hcps": 500,
+    "n_quarters": 16,
+    "tier_definition": "R4 top 20%, R3 next 30%, R2 next 30%, R1 bottom 20% (illustrative, frozen across scenarios)",
+    "team_labels_note": "PAIN-1, OTC-1, OTC GEN, Vertex are scenario labels only",
+    "geography_note": "Fictional planar coordinates (km); NOT US or Russian operational data",
+    "is_synthetic": true
+  },
+  "sales_reconciliation": {
+    "raw_total_usd": 14272686.32,
+    "fact_sales_total_usd": 14272686.32,
+    "territory_view_total_usd": 14272686.32,
+    "territory_quarter_view_total_usd": 14272686.32,
+    "delta_fact_vs_raw": 0.0,
+    "delta_view_vs_fact": 0.0,
+    "delta_qtr_vs_fact": 0.0,
+    "reconciled": true
+  },
+  "baseline_overlapping_assignments": 0,
+  "baseline_kpis": {
+    "scenario_id": "BASELINE",
+    "evaluation_date": "2025-01-01",
+    "total_reps": 80,
+    "active_reps": 80,
+    "zero_capacity_reps": 0,
+    "total_capacity_hours": 31496.25,
+    "total_service_hours": 699.94,
+    "total_estimated_travel_hours": 2118.65,
+    "total_planned_workload_hours": 2818.64,
+    "total_opportunity_usd_qtr": 6409981.2,
+    "workload_mean": 35.233,
+    "workload_pop_std": 23.9886,
+    "workload_cv": 0.680856,
+    "workload_p90_p10_gap": 57.025,
+    "utilization_mean": 0.0897,
+    "utilization_cv": 0.681823,
+    "potential_mean": 80124.765,
+    "potential_cv": 0.533773,
+    "overloaded_reps": 0,
+    "underloaded_reps": 80,
+    "eligible_hcps": 500,
+    "assigned_hcps": 500,
+    "unassigned_hcps": 0,
+    "hcp_coverage_pct": 100.0,
+    "missed_r4_visits": 0,
+    "team_summary": [
+      {
+        "team_id": "OTC GEN",
+        "active_reps": 26,
+        "total_fte": 26.0,
+        "total_capacity_hours": 10175.25,
+        "assigned_hcps": 166,
+        "assigned_r4_hcps": 34,
+        "total_workload_hours": 840.96,
+        "total_service_hours": 232.3,
+        "total_travel_hours": 608.63,
+        "workload_cv": 0.641353,
+        "overloaded_reps": 0,
+        "underloaded_reps": 26
+      },
+      {
+        "team_id": "OTC-1",
+        "active_reps": 27,
+        "total_fte": 27.0,
+        "total_capacity_hours": 10653.65,
+        "assigned_hcps": 167,
+        "assigned_r4_hcps": 33,
+        "total_workload_hours": 1144.31,
+        "total_service_hours": 240.98,
+        "total_travel_hours": 903.27,
+        "workload_cv": 0.667062,
+        "overloaded_reps": 0,
+        "underloaded_reps": 27
+      },
+      {
+        "team_id": "PAIN-1",
+        "active_reps": 27,
+        "total_fte": 27.0,
+        "total_capacity_hours": 10667.35,
+        "assigned_hcps": 167,
+        "assigned_r4_hcps": 33,
+        "total_workload_hours": 833.37,
+        "total_service_hours": 226.66,
+        "total_travel_hours": 606.75,
+        "workload_cv": 0.658556,
+        "overloaded_reps": 0,
+        "underloaded_reps": 27
+      }
+    ]
+  },
+  "sfe_v1_export": {
+    "export_dir": "/Users/shubhamsharma/Documents/Pharmaceutical-SFE/Pharma-SFE-Territory-Optimization/exports/sfe_v1",
+    "validation": {
+      "valid": true,
+      "errors": [],
+      "territories_rows": 50,
+      "territory_period_rows": 800,
+      "quarters_count": 16,
+      "assigned_target_null_pct": 100.0
+    }
+  },
+  "powerbi_export_dir": "/Users/shubhamsharma/Documents/Pharmaceutical-SFE/Pharma-SFE-Territory-Optimization/exports/powerbi",
+  "scenarios": {
+    "SCEN_PAIN1_ATTR": {
+      "spec": {
+        "scenario_id": "SCEN_PAIN1_ATTR",
+        "scenario_type": "PAIN1_ATTRITION",
+        "name": "PAIN-1 Attrition (3 High-Load Reps)"
+      },
+      "info": {
+        "scenario_id": "SCEN_PAIN1_ATTR",
+        "scenario_type": "PAIN1_ATTRITION",
+        "name": "PAIN-1 Attrition (3 High-Load Reps)",
+        "effective_date": "2025-01-01",
+        "notes": "Ready-to-run attrition shock on top 3 highest-load PAIN-1 reps.",
+        "vacated_reps": [
+          "R063",
+          "R022",
+          "R027"
+        ],
+        "vacated_hcp_count": 35
+      },
+      "unoptimized_shock_kpis": {
+        "scenario_id": "SCEN_PAIN1_ATTR",
+        "evaluation_date": "2025-01-01",
+        "total_reps": 80,
+        "active_reps": 77,
+        "zero_capacity_reps": 3,
+        "total_capacity_hours": 30313.0,
+        "total_service_hours": 651.24,
+        "total_estimated_travel_hours": 2017.18,
+        "total_planned_workload_hours": 2668.49,
+        "total_opportunity_usd_qtr": 6004786.2,
+        "workload_mean": 34.6557,
+        "workload_pop_std": 24.1172,
+        "workload_cv": 0.695907,
+        "workload_p90_p10_gap": 57.67,
+        "utilization_mean": 0.0882,
+        "utilization_cv": 0.696414,
+        "potential_mean": 77984.2364,
+        "potential_cv": 0.54062,
+        "overloaded_reps": 0,
+        "underloaded_reps": 77,
+        "eligible_hcps": 500,
+        "assigned_hcps": 465,
+        "unassigned_hcps": 35,
+        "hcp_coverage_pct": 93.0,
+        "missed_r4_visits": 54,
+        "team_summary": [
+          {
+            "team_id": "OTC GEN",
+            "active_reps": 26,
+            "total_fte": 26.0,
+            "total_capacity_hours": 10175.25,
+            "assigned_hcps": 166,
+            "assigned_r4_hcps": 34,
+            "total_workload_hours": 840.96,
+            "total_service_hours": 232.3,
+            "total_travel_hours": 608.63,
+            "workload_cv": 0.641353,
+            "overloaded_reps": 0,
+            "underloaded_reps": 26
+          },
+          {
+            "team_id": "OTC-1",
+            "active_reps": 27,
+            "total_fte": 27.0,
+            "total_capacity_hours": 10653.65,
+            "assigned_hcps": 167,
+            "assigned_r4_hcps": 33,
+            "total_workload_hours": 1144.31,
+            "total_service_hours": 240.98,
+            "total_travel_hours": 903.27,
+            "workload_cv": 0.667062,
+            "overloaded_reps": 0,
+            "underloaded_reps": 27
+          },
+          {
+            "team_id": "PAIN-1",
+            "active_reps": 24,
+            "total_fte": 24.0,
+            "total_capacity_hours": 9484.1,
+            "assigned_hcps": 132,
+            "assigned_r4_hcps": 24,
+            "total_workload_hours": 683.22,
+            "total_service_hours": 177.96,
+            "total_travel_hours": 505.28,
+            "workload_cv": 0.693262,
+            "overloaded_reps": 0,
+            "underloaded_reps": 24
+          }
+        ]
+      },
+      "greedy": {
+        "solver_report": {
+          "scenario_id": "SCEN_PAIN1_ATTR",
+          "method": "greedy",
+          "preset": "balanced",
+          "allow_unserved_fallback": false,
+          "overall_status": "FEASIBLE",
+          "team_reports": [
+            {
+              "method": "GREEDY_CAPACITY",
+              "team_id": "OTC GEN",
+              "status": "FEASIBLE",
+              "unserved": 0,
+              "assigned": 166
+            },
+            {
+              "method": "GREEDY_CAPACITY",
+              "team_id": "OTC-1",
+              "status": "FEASIBLE",
+              "unserved": 0,
+              "assigned": 167
+            },
+            {
+              "method": "GREEDY_CAPACITY",
+              "team_id": "PAIN-1",
+              "status": "FEASIBLE",
+              "unserved": 0,
+              "assigned": 167
+            }
+          ],
+          "kmeans_benchmarks": [
+            {
+              "status": "BENCHMARK_ONLY",
+              "team_id": "OTC GEN",
+              "k_clusters": 26,
+              "seed": 42,
+              "cluster_size_min": 2,
+              "cluster_size_max": 11,
+              "cluster_size_mean": 6.38,
+              "inertia": 59419.42,
+              "note": "K-Means groups HCPs geographically without enforcing rep capacity, locks, or eligibility."
+            },
+            {
+              "status": "BENCHMARK_ONLY",
+              "team_id": "OTC-1",
+              "k_clusters": 27,
+              "seed": 42,
+              "cluster_size_min": 3,
+              "cluster_size_max": 14,
+              "cluster_size_mean": 6.19,
+              "inertia": 59920.12,
+              "note": "K-Means groups HCPs geographically without enforcing rep capacity, locks, or eligibility."
+            },
+            {
+              "status": "BENCHMARK_ONLY",
+              "team_id": "PAIN-1",
+              "k_clusters": 24,
+              "seed": 42,
+              "cluster_size_min": 1,
+              "cluster_size_max": 13,
+              "cluster_size_mean": 6.96,
+              "inertia": 70044.37,
+              "note": "K-Means groups HCPs geographically without enforcing rep capacity, locks, or eligibility."
+            }
+          ],
+          "independent_verification": {
+            "feasible": true,
+            "violation_count": 0,
+            "violations": [],
+            "unserved_pairs": 0,
+            "over_capacity_reps": []
+          }
+        },
+        "kpis": {
+          "scenario_id": "SCEN_PAIN1_ATTR",
+          "evaluation_date": "2025-01-01",
+          "total_reps": 80,
+          "active_reps": 77,
+          "zero_capacity_reps": 3,
+          "total_capacity_hours": 30313.0,
+          "total_service_hours": 699.94,
+          "total_estimated_travel_hours": 1896.19,
+          "total_planned_workload_hours": 2596.12,
+          "total_opportunity_usd_qtr": 6409981.2,
+          "workload_mean": 33.7158,
+          "workload_pop_std": 18.6699,
+          "workload_cv": 0.553742,
+          "workload_p90_p10_gap": 46.884,
+          "utilization_mean": 0.0854,
+          "utilization_cv": 0.538903,
+          "potential_mean": 83246.5091,
+          "potential_cv": 0.606192,
+          "overloaded_reps": 0,
+          "underloaded_reps": 77,
+          "eligible_hcps": 500,
+          "assigned_hcps": 500,
+          "unassigned_hcps": 0,
+          "hcp_coverage_pct": 100.0,
+          "missed_r4_visits": 0,
+          "team_summary": [
+            {
+              "team_id": "OTC GEN",
+              "active_reps": 26,
+              "total_fte": 26.0,
+              "total_capacity_hours": 10175.25,
+              "assigned_hcps": 166,
+              "assigned_r4_hcps": 34,
+              "total_workload_hours": 772.17,
+              "total_service_hours": 232.31,
+              "total_travel_hours": 539.88,
+              "workload_cv": 0.461351,
+              "overloaded_reps": 0,
+              "underloaded_reps": 26
+            },
+            {
+              "team_id": "OTC-1",
+              "active_reps": 27,
+              "total_fte": 27.0,
+              "total_capacity_hours": 10653.65,
+              "assigned_hcps": 167,
+              "assigned_r4_hcps": 33,
+              "total_workload_hours": 940.17,
+              "total_service_hours": 240.98,
+              "total_travel_hours": 699.17,
+              "workload_cv": 0.596382,
+              "overloaded_reps": 0,
+              "underloaded_reps": 27
+            },
+            {
+              "team_id": "PAIN-1",
+              "active_reps": 24,
+              "total_fte": 24.0,
+              "total_capacity_hours": 9484.1,
+              "assigned_hcps": 167,
+              "assigned_r4_hcps": 33,
+              "total_workload_hours": 883.78,
+              "total_service_hours": 226.65,
+              "total_travel_hours": 657.14,
+              "workload_cv": 0.543973,
+              "overloaded_reps": 0,
+              "underloaded_reps": 24
+            }
+          ]
+        },
+        "r4_disruption": {
+          "baseline_r4_pairs": 100,
+          "affected_r4_pairs": 39,
+          "r4_disruption_rate_pct": 39.0,
+          "repeat_switch_pairs": 0,
+          "coverage_loss_pairs": 0,
+          "return_to_original_pairs": 0,
+          "forced_moves": 9,
+          "avoidable_moves": 30,
+          "new_entrant_r4_pairs": 0,
+          "total_days_without_coverage": 0,
+          "censored_first_visits": 39
+        }
+      },
+      "cpsat": {
+        "low_disruption": {
+          "solver_report": {
+            "scenario_id": "SCEN_PAIN1_ATTR",
+            "method": "cpsat",
+            "preset": "low_disruption",
+            "allow_unserved_fallback": false,
+            "overall_status": "FEASIBLE",
+            "team_reports": [
+              {
+                "team_id": "OTC GEN",
+                "method": "ORTOOLS_CPSAT",
+                "preset": "low_disruption",
+                "status": "FEASIBLE",
+                "feasible": true,
+                "is_proven_optimal": false,
+                "objective_value": 294047.0,
+                "best_bound": 134328.0,
+                "solve_time_seconds": 4.183,
+                "time_limit_seconds": 4.0,
+                "weights_used": {
+                  "workload_dev": 1.0,
+                  "potential_dev": 0.4,
+                  "travel": 0.3,
+                  "move_cost": 4.0,
+                  "r4_move_multiplier": 6.0
+                },
+                "moves_count": 8,
+                "r4_moves_count": 0,
+                "unserved": 0,
+                "assigned": 166
+              },
+              {
+                "team_id": "OTC-1",
+                "method": "ORTOOLS_CPSAT",
+                "preset": "low_disruption",
+                "status": "FEASIBLE",
+                "feasible": true,
+                "is_proven_optimal": false,
+                "objective_value": 390010.0,
+                "best_bound": 206240.0,
+                "solve_time_seconds": 4.057,
+                "time_limit_seconds": 4.0,
+                "weights_used": {
+                  "workload_dev": 1.0,
+                  "potential_dev": 0.4,
+                  "travel": 0.3,
+                  "move_cost": 4.0,
+                  "r4_move_multiplier": 6.0
+                },
+                "moves_count": 18,
+                "r4_moves_count": 0,
+                "unserved": 0,
+                "assigned": 167
+              },
+              {
+                "team_id": "PAIN-1",
+                "method": "ORTOOLS_CPSAT",
+                "preset": "low_disruption",
+                "status": "FEASIBLE",
+                "feasible": true,
+                "is_proven_optimal": false,
+                "objective_value": 399842.0,
+                "best_bound": 192726.0,
+                "solve_time_seconds": 4.086,
+                "time_limit_seconds": 4.0,
+                "weights_used": {
+                  "workload_dev": 1.0,
+                  "potential_dev": 0.4,
+                  "travel": 0.3,
+                  "move_cost": 4.0,
+                  "r4_move_multiplier": 6.0
+                },
+                "moves_count": 6,
+                "r4_moves_count": 0,
+                "unserved": 0,
+                "assigned": 167
+              }
+            ],
+            "kmeans_benchmarks": [
+              {
+                "status": "BENCHMARK_ONLY",
+                "team_id": "OTC GEN",
+                "k_clusters": 26,
+                "seed": 42,
+                "cluster_size_min": 2,
+                "cluster_size_max": 11,
+                "cluster_size_mean": 6.38,
+                "inertia": 59419.42,
+                "note": "K-Means groups HCPs geographically without enforcing rep capacity, locks, or eligibility."
+              },
+              {
+                "status": "BENCHMARK_ONLY",
+                "team_id": "OTC-1",
+                "k_clusters": 27,
+                "seed": 42,
+                "cluster_size_min": 3,
+                "cluster_size_max": 14,
+                "cluster_size_mean": 6.19,
+                "inertia": 59920.12,
+                "note": "K-Means groups HCPs geographically without enforcing rep capacity, locks, or eligibility."
+              },
+              {
+                "status": "BENCHMARK_ONLY",
+                "team_id": "PAIN-1",
+                "k_clusters": 24,
+                "seed": 42,
+                "cluster_size_min": 1,
+                "cluster_size_max": 13,
+                "cluster_size_mean": 6.96,
+                "inertia": 70044.37,
+                "note": "K-Means groups HCPs geographically without enforcing rep capacity, locks, or eligibility."
+              }
+            ],
+            "independent_verification": {
+              "feasible": true,
+              "violation_count": 0,
+              "violations": [],
+              "unserved_pairs": 0,
+              "over_capacity_reps": []
+            }
+          },
+          "kpis": {
+            "scenario_id": "SCEN_PAIN1_ATTR",
+            "evaluation_date": "2025-01-01",
+            "total_reps": 80,
+            "active_reps": 77,
+            "zero_capacity_reps": 3,
+            "total_capacity_hours": 30313.0,
+            "total_service_hours": 699.94,
+            "total_estimated_travel_hours": 2066.5,
+            "total_planned_workload_hours": 2766.5,
+            "total_opportunity_usd_qtr": 6409981.2,
+            "workload_mean": 35.9286,
+            "workload_pop_std": 24.9445,
+            "workload_cv": 0.694279,
+            "workload_p90_p10_gap": 65.91,
+            "utilization_mean": 0.0912,
+            "utilization_cv": 0.689853,
+            "potential_mean": 83246.5091,
+            "potential_cv": 0.610572,
+            "overloaded_reps": 0,
+            "underloaded_reps": 77,
+            "eligible_hcps": 500,
+            "assigned_hcps": 500,
+            "unassigned_hcps": 0,
+            "hcp_coverage_pct": 100.0,
+            "missed_r4_visits": 0,
+            "team_summary": [
+              {
+                "team_id": "OTC GEN",
+                "active_reps": 26,
+                "total_fte": 26.0,
+                "total_capacity_hours": 10175.25,
+                "assigned_hcps": 166,
+                "assigned_r4_hcps": 34,
+                "total_workload_hours": 809.98,
+                "total_service_hours": 232.31,
+                "total_travel_hours": 577.65,
+                "workload_cv": 0.683863,
+                "overloaded_reps": 0,
+                "underloaded_reps": 26
+              },
+              {
+                "team_id": "OTC-1",
+                "active_reps": 27,
+                "total_fte": 27.0,
+                "total_capacity_hours": 10653.65,
+                "assigned_hcps": 167,
+                "assigned_r4_hcps": 33,
+                "total_workload_hours": 1067.82,
+                "total_service_hours": 240.98,
+                "total_travel_hours": 826.81,
+                "workload_cv": 0.634342,
+                "overloaded_reps": 0,
+                "underloaded_reps": 27
+              },
+              {
+                "team_id": "PAIN-1",
+                "active_reps": 24,
+                "total_fte": 24.0,
+                "total_capacity_hours": 9484.1,
+                "assigned_hcps": 167,
+                "assigned_r4_hcps": 33,
+                "total_workload_hours": 888.7,
+                "total_service_hours": 226.65,
+                "total_travel_hours": 662.04,
+                "workload_cv": 0.74248,
+                "overloaded_reps": 0,
+                "underloaded_reps": 24
+              }
+            ]
+          },
+          "r4_disruption": {
+            "baseline_r4_pairs": 100,
+            "affected_r4_pairs": 9,
+            "r4_disruption_rate_pct": 9.0,
+            "repeat_switch_pairs": 0,
+            "coverage_loss_pairs": 0,
+            "return_to_original_pairs": 0,
+            "forced_moves": 9,
+            "avoidable_moves": 0,
+            "new_entrant_r4_pairs": 0,
+            "total_days_without_coverage": 0,
+            "censored_first_visits": 9
+          },
+          "handover_count": 9
+        },
+        "balanced": {
+          "solver_report": {
+            "scenario_id": "SCEN_PAIN1_ATTR",
+            "method": "cpsat",
+            "preset": "balanced",
+            "allow_unserved_fallback": false,
+            "overall_status": "FEASIBLE",
+            "team_reports": [
+              {
+                "team_id": "OTC GEN",
+                "method": "ORTOOLS_CPSAT",
+                "preset": "balanced",
+                "status": "FEASIBLE",
+                "feasible": true,
+                "is_proven_optimal": false,
+                "objective_value": 274968.0,
+                "best_bound": 263388.0,
+                "solve_time_seconds": 4.058,
+                "time_limit_seconds": 4.0,
+                "weights_used": {
+                  "workload_dev": 2.5,
+                  "potential_dev": 1.0,
+                  "travel": 0.6,
+                  "move_cost": 2.0,
+                  "r4_move_multiplier": 4.0
+                },
+                "moves_count": 55,
+                "r4_moves_count": 4,
+                "unserved": 0,
+                "assigned": 166
+              },
+              {
+                "team_id": "OTC-1",
+                "method": "ORTOOLS_CPSAT",
+                "preset": "balanced",
+                "status": "FEASIBLE",
+                "feasible": true,
+                "is_proven_optimal": false,
+                "objective_value": 759085.0,
+                "best_bound": 394670.0,
+                "solve_time_seconds": 4.077,
+                "time_limit_seconds": 4.0,
+                "weights_used": {
+                  "workload_dev": 2.5,
+                  "potential_dev": 1.0,
+                  "travel": 0.6,
+                  "move_cost": 2.0,
+                  "r4_move_multiplier": 4.0
+                },
+                "moves_count": 56,
+                "r4_moves_count": 6,
+                "unserved": 0,
+                "assigned": 167
+              },
+              {
+                "team_id": "PAIN-1",
+                "method": "ORTOOLS_CPSAT",
+                "preset": "balanced",
+                "status": "FEASIBLE",
+                "feasible": true,
+                "is_proven_optimal": false,
+                "objective_value": 953239.0,
+                "best_bound": 395244.0,
+                "solve_time_seconds": 4.094,
+                "time_limit_seconds": 4.0,
+                "weights_used": {
+                  "workload_dev": 2.5,
+                  "potential_dev": 1.0,
+                  "travel": 0.6,
+                  "move_cost": 2.0,
+                  "r4_move_multiplier": 4.0
+                },
+                "moves_count": 28,
+                "r4_moves_count": 3,
+                "unserved": 0,
+                "assigned": 167
+              }
+            ],
+            "kmeans_benchmarks": [
+              {
+                "status": "BENCHMARK_ONLY",
+                "team_id": "OTC GEN",
+                "k_clusters": 26,
+                "seed": 42,
+                "cluster_size_min": 2,
+                "cluster_size_max": 11,
+                "cluster_size_mean": 6.38,
+                "inertia": 59419.42,
+                "note": "K-Means groups HCPs geographically without enforcing rep capacity, locks, or eligibility."
+              },
+              {
+                "status": "BENCHMARK_ONLY",
+                "team_id": "OTC-1",
+                "k_clusters": 27,
+                "seed": 42,
+                "cluster_size_min": 3,
+                "cluster_size_max": 14,
+                "cluster_size_mean": 6.19,
+                "inertia": 59920.12,
+                "note": "K-Means groups HCPs geographically without enforcing rep capacity, locks, or eligibility."
+              },
+              {
+                "status": "BENCHMARK_ONLY",
+                "team_id": "PAIN-1",
+                "k_clusters": 24,
+                "seed": 42,
+                "cluster_size_min": 1,
+                "cluster_size_max": 13,
+                "cluster_size_mean": 6.96,
+                "inertia": 70044.37,
+                "note": "K-Means groups HCPs geographically without enforcing rep capacity, locks, or eligibility."
+              }
+            ],
+            "independent_verification": {
+              "feasible": true,
+              "violation_count": 0,
+              "violations": [],
+              "unserved_pairs": 0,
+              "over_capacity_reps": []
+            }
+          },
+          "kpis": {
+            "scenario_id": "SCEN_PAIN1_ATTR",
+            "evaluation_date": "2025-01-01",
+            "total_reps": 80,
+            "active_reps": 77,
+            "zero_capacity_reps": 3,
+            "total_capacity_hours": 30313.0,
+            "total_service_hours": 699.9,
+            "total_estimated_travel_hours": 1899.55,
+            "total_planned_workload_hours": 2599.54,
+            "total_opportunity_usd_qtr": 6409981.2,
+            "workload_mean": 33.7603,
+            "workload_pop_std": 21.9985,
+            "workload_cv": 0.651611,
+            "workload_p90_p10_gap": 48.894,
+            "utilization_mean": 0.0855,
+            "utilization_cv": 0.634049,
+            "potential_mean": 83246.5091,
+            "potential_cv": 0.7213,
+            "overloaded_reps": 0,
+            "underloaded_reps": 77,
+            "eligible_hcps": 500,
+            "assigned_hcps": 500,
+            "unassigned_hcps": 0,
+            "hcp_coverage_pct": 100.0,
+            "missed_r4_visits": 0,
+            "team_summary": [
+              {
+                "team_id": "OTC GEN",
+                "active_reps": 26,
+                "total_fte": 26.0,
+                "total_capacity_hours": 10175.25,
+                "assigned_hcps": 166,
+                "assigned_r4_hcps": 34,
+                "total_workload_hours": 822.15,
+                "total_service_hours": 232.29,
+                "total_travel_hours": 589.82,
+                "workload_cv": 0.204051,
+                "overloaded_reps": 0,
+                "underloaded_reps": 26
+              },
+              {
+                "team_id": "OTC-1",
+                "active_reps": 27,
+                "total_fte": 27.0,
+                "total_capacity_hours": 10653.65,
+                "assigned_hcps": 167,
+                "assigned_r4_hcps": 33,
+                "total_workload_hours": 926.49,
+                "total_service_hours": 240.97,
+                "total_travel_hours": 685.49,
+                "workload_cv": 0.720558,
+                "overloaded_reps": 0,
+                "underloaded_reps": 27
+              },
+              {
+                "team_id": "PAIN-1",
+                "active_reps": 24,
+                "total_fte": 24.0,
+                "total_capacity_hours": 9484.1,
+                "assigned_hcps": 167,
+                "assigned_r4_hcps": 33,
+                "total_workload_hours": 850.9,
+                "total_service_hours": 226.64,
+                "total_travel_hours": 624.24,
+                "workload_cv": 0.803525,
+                "overloaded_reps": 0,
+                "underloaded_reps": 24
+              }
+            ]
+          },
+          "r4_disruption": {
+            "baseline_r4_pairs": 100,
+            "affected_r4_pairs": 22,
+            "r4_disruption_rate_pct": 22.0,
+            "repeat_switch_pairs": 0,
+            "coverage_loss_pairs": 0,
+            "return_to_original_pairs": 0,
+            "forced_moves": 9,
+            "avoidable_moves": 13,
+            "new_entrant_r4_pairs": 0,
+            "total_days_without_coverage": 0,
+            "censored_first_visits": 22
+          },
+          "handover_count": 22
+        },
+        "workload_first": {
+          "solver_report": {
+            "scenario_id": "SCEN_PAIN1_ATTR",
+            "method": "cpsat",
+            "preset": "workload_first",
+            "allow_unserved_fallback": false,
+            "overall_status": "FEASIBLE",
+            "team_reports": [
+              {
+                "team_id": "OTC GEN",
+                "method": "ORTOOLS_CPSAT",
+                "preset": "workload_first",
+                "status": "FEASIBLE",
+                "feasible": true,
+                "is_proven_optimal": false,
+                "objective_value": 1493090.0,
+                "best_bound": 412049.0,
+                "solve_time_seconds": 4.087,
+                "time_limit_seconds": 4.0,
+                "weights_used": {
+                  "workload_dev": 5.0,
+                  "potential_dev": 1.5,
+                  "travel": 0.5,
+                  "move_cost": 0.6,
+                  "r4_move_multiplier": 2.5
+                },
+                "moves_count": 45,
+                "r4_moves_count": 6,
+                "unserved": 0,
+                "assigned": 166
+              },
+              {
+                "team_id": "OTC-1",
+                "method": "ORTOOLS_CPSAT",
+                "preset": "workload_first",
+                "status": "FEASIBLE",
+                "feasible": true,
+                "is_proven_optimal": false,
+                "objective_value": 2181322.0,
+                "best_bound": 634759.0,
+                "solve_time_seconds": 4.12,
+                "time_limit_seconds": 4.0,
+                "weights_used": {
+                  "workload_dev": 5.0,
+                  "potential_dev": 1.5,
+                  "travel": 0.5,
+                  "move_cost": 0.6,
+                  "r4_move_multiplier": 2.5
+                },
+                "moves_count": 81,
+                "r4_moves_count": 15,
+                "unserved": 0,
+                "assigned": 167
+              },
+              {
+                "team_id": "PAIN-1",
+                "method": "ORTOOLS_CPSAT",
+                "preset": "workload_first",
+                "status": "FEASIBLE",
+                "feasible": true,
+                "is_proven_optimal": false,
+                "objective_value": 1938931.0,
+                "best_bound": 658644.0,
+                "solve_time_seconds": 4.067,
+                "time_limit_seconds": 4.0,
+                "weights_used": {
+                  "workload_dev": 5.0,
+                  "potential_dev": 1.5,
+                  "travel": 0.5,
+                  "move_cost": 0.6,
+                  "r4_move_multiplier": 2.5
+                },
+                "moves_count": 45,
+                "r4_moves_count": 5,
+                "unserved": 0,
+                "assigned": 167
+              }
+            ],
+            "kmeans_benchmarks": [
+              {
+                "status": "BENCHMARK_ONLY",
+                "team_id": "OTC GEN",
+                "k_clusters": 26,
+                "seed": 42,
+                "cluster_size_min": 2,
+                "cluster_size_max": 11,
+                "cluster_size_mean": 6.38,
+                "inertia": 59419.42,
+                "note": "K-Means groups HCPs geographically without enforcing rep capacity, locks, or eligibility."
+              },
+              {
+                "status": "BENCHMARK_ONLY",
+                "team_id": "OTC-1",
+                "k_clusters": 27,
+                "seed": 42,
+                "cluster_size_min": 3,
+                "cluster_size_max": 14,
+                "cluster_size_mean": 6.19,
+                "inertia": 59920.12,
+                "note": "K-Means groups HCPs geographically without enforcing rep capacity, locks, or eligibility."
+              },
+              {
+                "status": "BENCHMARK_ONLY",
+                "team_id": "PAIN-1",
+                "k_clusters": 24,
+                "seed": 42,
+                "cluster_size_min": 1,
+                "cluster_size_max": 13,
+                "cluster_size_mean": 6.96,
+                "inertia": 70044.37,
+                "note": "K-Means groups HCPs geographically without enforcing rep capacity, locks, or eligibility."
+              }
+            ],
+            "independent_verification": {
+              "feasible": true,
+              "violation_count": 0,
+              "violations": [],
+              "unserved_pairs": 0,
+              "over_capacity_reps": []
+            }
+          },
+          "kpis": {
+            "scenario_id": "SCEN_PAIN1_ATTR",
+            "evaluation_date": "2025-01-01",
+            "total_reps": 80,
+            "active_reps": 77,
+            "zero_capacity_reps": 3,
+            "total_capacity_hours": 30313.0,
+            "total_service_hours": 699.9,
+            "total_estimated_travel_hours": 1900.64,
+            "total_planned_workload_hours": 2600.68,
+            "total_opportunity_usd_qtr": 6409981.2,
+            "workload_mean": 33.7751,
+            "workload_pop_std": 31.3895,
+            "workload_cv": 0.929368,
+            "workload_p90_p10_gap": 79.814,
+            "utilization_mean": 0.0854,
+            "utilization_cv": 0.913881,
+            "potential_mean": 83246.5091,
+            "potential_cv": 0.886445,
+            "overloaded_reps": 0,
+            "underloaded_reps": 77,
+            "eligible_hcps": 500,
+            "assigned_hcps": 500,
+            "unassigned_hcps": 0,
+            "hcp_coverage_pct": 100.0,
+            "missed_r4_visits": 0,
+            "team_summary": [
+              {
+                "team_id": "OTC GEN",
+                "active_reps": 26,
+                "total_fte": 26.0,
+                "total_capacity_hours": 10175.25,
+                "assigned_hcps": 166,
+                "assigned_r4_hcps": 34,
+                "total_workload_hours": 919.9,
+                "total_service_hours": 232.3,
+                "total_travel_hours": 687.55,
+                "workload_cv": 0.789619,
+                "overloaded_reps": 0,
+                "underloaded_reps": 26
+              },
+              {
+                "team_id": "OTC-1",
+                "active_reps": 27,
+                "total_fte": 27.0,
+                "total_capacity_hours": 10653.65,
+                "assigned_hcps": 167,
+                "assigned_r4_hcps": 33,
+                "total_workload_hours": 866.6,
+                "total_service_hours": 240.97,
+                "total_travel_hours": 625.6,
+                "workload_cv": 1.058578,
+                "overloaded_reps": 0,
+                "underloaded_reps": 27
+              },
+              {
+                "team_id": "PAIN-1",
+                "active_reps": 24,
+                "total_fte": 24.0,
+                "total_capacity_hours": 9484.1,
+                "assigned_hcps": 167,
+                "assigned_r4_hcps": 33,
+                "total_workload_hours": 814.18,
+                "total_service_hours": 226.63,
+                "total_travel_hours": 587.49,
+                "workload_cv": 0.937251,
+                "overloaded_reps": 0,
+                "underloaded_reps": 24
+              }
+            ]
+          },
+          "r4_disruption": {
+            "baseline_r4_pairs": 100,
+            "affected_r4_pairs": 35,
+            "r4_disruption_rate_pct": 35.0,
+            "repeat_switch_pairs": 0,
+            "coverage_loss_pairs": 0,
+            "return_to_original_pairs": 0,
+            "forced_moves": 9,
+            "avoidable_moves": 26,
+            "new_entrant_r4_pairs": 0,
+            "total_days_without_coverage": 0,
+            "censored_first_visits": 35
+          },
+          "handover_count": 35
+        }
+      }
+    },
+    "SCEN_VERTEX_CARVE": {
+      "spec": {
+        "scenario_id": "SCEN_VERTEX_CARVE",
+        "scenario_type": "VERTEX_REDEPLOYMENT",
+        "name": "Vertex Carve-out (OTC-1 & OTC GEN \u2192 Vertex)"
+      },
+      "info": {
+        "scenario_id": "SCEN_VERTEX_CARVE",
+        "scenario_type": "VERTEX_REDEPLOYMENT",
+        "name": "Vertex Carve-out (OTC-1 & OTC GEN \u2192 Vertex)",
+        "effective_date": "2025-01-01",
+        "notes": "Transfers 8 reps and 50 eligible HCPs from OTC-1 & OTC GEN into Vertex with full reconciliation.",
+        "moved_reps_otc1": [
+          "R001",
+          "R004",
+          "R010",
+          "R011"
+        ],
+        "moved_reps_otc_gen": [
+          "R003",
+          "R005",
+          "R009",
+          "R014"
+        ],
+        "moved_hcps_otc1_count": 25,
+        "moved_hcps_otc_gen_count": 25,
+        "vertex_reconciliation": {
+          "teams": [
+            {
+              "team_id": "OTC-1",
+              "pre_reps": 27,
+              "post_reps": 23,
+              "pre_capacity_hours": 10653.65,
+              "post_capacity_hours": 9045.0,
+              "pre_hcps": 167,
+              "post_hcps": 142
+            },
+            {
+              "team_id": "OTC GEN",
+              "pre_reps": 26,
+              "post_reps": 22,
+              "pre_capacity_hours": 10175.25,
+              "post_capacity_hours": 8629.15,
+              "pre_hcps": 166,
+              "post_hcps": 141
+            },
+            {
+              "team_id": "Vertex",
+              "pre_reps": 0,
+              "post_reps": 8,
+              "pre_capacity_hours": 0.0,
+              "post_capacity_hours": 3154.75,
+              "pre_hcps": 0,
+              "post_hcps": 50
+            }
+          ],
+          "pre_total_reps": 53,
+          "post_total_reps": 53,
+          "pre_total_capacity_hours": 20828.9,
+          "post_total_capacity_hours": 20828.9,
+          "pre_total_hcps": 333,
+          "post_total_hcps": 333,
+          "duplicate_rep_team_capacity_count": 0,
+          "donor_teams_retain_coverage": true,
+          "conserved": true
+        }
+      },
+      "unoptimized_shock_kpis": {
+        "scenario_id": "SCEN_VERTEX_CARVE",
+        "evaluation_date": "2025-01-01",
+        "total_reps": 80,
+        "active_reps": 80,
+        "zero_capacity_reps": 0,
+        "total_capacity_hours": 31496.25,
+        "total_service_hours": 622.45,
+        "total_estimated_travel_hours": 2702.51,
+        "total_planned_workload_hours": 3324.98,
+        "total_opportunity_usd_qtr": 5651965.2,
+        "workload_mean": 41.5622,
+        "workload_pop_std": 39.3876,
+        "workload_cv": 0.947677,
+        "workload_p90_p10_gap": 84.392,
+        "utilization_mean": 0.1057,
+        "utilization_cv": 0.951863,
+        "potential_mean": 70649.565,
+        "potential_cv": 0.550371,
+        "overloaded_reps": 0,
+        "underloaded_reps": 80,
+        "eligible_hcps": 500,
+        "assigned_hcps": 444,
+        "unassigned_hcps": 56,
+        "hcp_coverage_pct": 88.8,
+        "missed_r4_visits": 60,
+        "team_summary": [
+          {
+            "team_id": "OTC GEN",
+            "active_reps": 22,
+            "total_fte": 22.0,
+            "total_capacity_hours": 8629.15,
+            "assigned_hcps": 116,
+            "assigned_r4_hcps": 27,
+            "total_workload_hours": 599.47,
+            "total_service_hours": 170.82,
+            "total_travel_hours": 428.64,
+            "workload_cv": 0.644513,
+            "overloaded_reps": 0,
+            "underloaded_reps": 22
+          },
+          {
+            "team_id": "OTC-1",
+            "active_reps": 23,
+            "total_fte": 23.0,
+            "total_capacity_hours": 9045.0,
+            "assigned_hcps": 111,
+            "assigned_r4_hcps": 25,
+            "total_workload_hours": 825.47,
+            "total_service_hours": 170.74,
+            "total_travel_hours": 654.69,
+            "workload_cv": 0.741394,
+            "overloaded_reps": 0,
+            "underloaded_reps": 23
+          },
+          {
+            "team_id": "PAIN-1",
+            "active_reps": 27,
+            "total_fte": 27.0,
+            "total_capacity_hours": 10667.35,
+            "assigned_hcps": 167,
+            "assigned_r4_hcps": 33,
+            "total_workload_hours": 833.37,
+            "total_service_hours": 226.66,
+            "total_travel_hours": 606.75,
+            "workload_cv": 0.658556,
+            "overloaded_reps": 0,
+            "underloaded_reps": 27
+          },
+          {
+            "team_id": "Vertex",
+            "active_reps": 8,
+            "total_fte": 8.0,
+            "total_capacity_hours": 3154.75,
+            "assigned_hcps": 50,
+            "assigned_r4_hcps": 5,
+            "total_workload_hours": 1066.67,
+            "total_service_hours": 54.23,
+            "total_travel_hours": 1012.43,
+            "workload_cv": 0.315671,
+            "overloaded_reps": 0,
+            "underloaded_reps": 8
+          }
+        ]
+      },
+      "greedy": {
+        "solver_report": {
+          "scenario_id": "SCEN_VERTEX_CARVE",
+          "method": "greedy",
+          "preset": "balanced",
+          "allow_unserved_fallback": false,
+          "overall_status": "VERIFICATION_FAILED",
+          "team_reports": [
+            {
+              "method": "GREEDY_CAPACITY",
+              "team_id": "OTC GEN",
+              "status": "FEASIBLE",
+              "unserved": 0,
+              "assigned": 141
+            },
+            {
+              "method": "GREEDY_CAPACITY",
+              "team_id": "OTC-1",
+              "status": "FEASIBLE",
+              "unserved": 0,
+              "assigned": 142
+            },
+            {
+              "method": "GREEDY_CAPACITY",
+              "team_id": "PAIN-1",
+              "status": "FEASIBLE",
+              "unserved": 0,
+              "assigned": 167
+            },
+            {
+              "method": "GREEDY_CAPACITY",
+              "team_id": "Vertex",
+              "status": "FEASIBLE",
+              "unserved": 0,
+              "assigned": 50
+            }
+          ],
+          "kmeans_benchmarks": [
+            {
+              "status": "BENCHMARK_ONLY",
+              "team_id": "OTC GEN",
+              "k_clusters": 22,
+              "seed": 42,
+              "cluster_size_min": 2,
+              "cluster_size_max": 13,
+              "cluster_size_mean": 6.41,
+              "inertia": 60816.7,
+              "note": "K-Means groups HCPs geographically without enforcing rep capacity, locks, or eligibility."
+            },
+            {
+              "status": "BENCHMARK_ONLY",
+              "team_id": "OTC-1",
+              "k_clusters": 23,
+              "seed": 42,
+              "cluster_size_min": 2,
+              "cluster_size_max": 15,
+              "cluster_size_mean": 6.17,
+              "inertia": 59640.72,
+              "note": "K-Means groups HCPs geographically without enforcing rep capacity, locks, or eligibility."
+            },
+            {
+              "status": "BENCHMARK_ONLY",
+              "team_id": "PAIN-1",
+              "k_clusters": 27,
+              "seed": 42,
+              "cluster_size_min": 1,
+              "cluster_size_max": 13,
+              "cluster_size_mean": 6.19,
+              "inertia": 58623.68,
+              "note": "K-Means groups HCPs geographically without enforcing rep capacity, locks, or eligibility."
+            },
+            {
+              "status": "BENCHMARK_ONLY",
+              "team_id": "Vertex",
+              "k_clusters": 8,
+              "seed": 42,
+              "cluster_size_min": 4,
+              "cluster_size_max": 10,
+              "cluster_size_mean": 6.25,
+              "inertia": 76596.14,
+              "note": "K-Means groups HCPs geographically without enforcing rep capacity, locks, or eligibility."
+            }
+          ],
+          "independent_verification": {
+            "feasible": false,
+            "violation_count": 1,
+            "violations": [
+              "Locked owner violated for (H0006, OTC GEN): expected R014, got R074"
+            ],
+            "unserved_pairs": 0,
+            "over_capacity_reps": []
+          }
+        },
+        "kpis": {
+          "scenario_id": "SCEN_VERTEX_CARVE",
+          "evaluation_date": "2025-01-01",
+          "total_reps": 80,
+          "active_reps": 80,
+          "zero_capacity_reps": 0,
+          "total_capacity_hours": 31496.25,
+          "total_service_hours": 699.89,
+          "total_estimated_travel_hours": 2033.34,
+          "total_planned_workload_hours": 2733.27,
+          "total_opportunity_usd_qtr": 6409981.2,
+          "workload_mean": 34.1659,
+          "workload_pop_std": 20.2626,
+          "workload_cv": 0.593066,
+          "workload_p90_p10_gap": 49.796,
+          "utilization_mean": 0.0868,
+          "utilization_cv": 0.587915,
+          "potential_mean": 80124.765,
+          "potential_cv": 0.66993,
+          "overloaded_reps": 0,
+          "underloaded_reps": 80,
+          "eligible_hcps": 500,
+          "assigned_hcps": 500,
+          "unassigned_hcps": 0,
+          "hcp_coverage_pct": 100.0,
+          "missed_r4_visits": 0,
+          "team_summary": [
+            {
+              "team_id": "OTC GEN",
+              "active_reps": 22,
+              "total_fte": 22.0,
+              "total_capacity_hours": 8629.15,
+              "assigned_hcps": 141,
+              "assigned_r4_hcps": 32,
+              "total_workload_hours": 699.87,
+              "total_service_hours": 206.32,
+              "total_travel_hours": 493.52,
+              "workload_cv": 0.460328,
+              "overloaded_reps": 0,
+              "underloaded_reps": 22
+            },
+            {
+              "team_id": "OTC-1",
+              "active_reps": 23,
+              "total_fte": 23.0,
+              "total_capacity_hours": 9045.0,
+              "assigned_hcps": 142,
+              "assigned_r4_hcps": 30,
+              "total_workload_hours": 867.98,
+              "total_service_hours": 212.72,
+              "total_travel_hours": 655.26,
+              "workload_cv": 0.702177,
+              "overloaded_reps": 0,
+              "underloaded_reps": 23
+            },
+            {
+              "team_id": "PAIN-1",
+              "active_reps": 27,
+              "total_fte": 27.0,
+              "total_capacity_hours": 10667.35,
+              "assigned_hcps": 167,
+              "assigned_r4_hcps": 33,
+              "total_workload_hours": 726.49,
+              "total_service_hours": 226.63,
+              "total_travel_hours": 499.85,
+              "workload_cv": 0.568981,
+              "overloaded_reps": 0,
+              "underloaded_reps": 27
+            },
+            {
+              "team_id": "Vertex",
+              "active_reps": 8,
+              "total_fte": 8.0,
+              "total_capacity_hours": 3154.75,
+              "assigned_hcps": 50,
+              "assigned_r4_hcps": 5,
+              "total_workload_hours": 438.93,
+              "total_service_hours": 54.22,
+              "total_travel_hours": 384.71,
+              "workload_cv": 0.126139,
+              "overloaded_reps": 0,
+              "underloaded_reps": 8
+            }
+          ]
+        },
+        "r4_disruption": {
+          "baseline_r4_pairs": 100,
+          "affected_r4_pairs": 41,
+          "r4_disruption_rate_pct": 41.0,
+          "repeat_switch_pairs": 0,
+          "coverage_loss_pairs": 5,
+          "return_to_original_pairs": 0,
+          "forced_moves": 10,
+          "avoidable_moves": 26,
+          "new_entrant_r4_pairs": 5,
+          "total_days_without_coverage": 450,
+          "censored_first_visits": 41
+        }
+      },
+      "cpsat": {
+        "balanced": {
+          "solver_report": {
+            "scenario_id": "SCEN_VERTEX_CARVE",
+            "method": "cpsat",
+            "preset": "balanced",
+            "allow_unserved_fallback": false,
+            "overall_status": "INFEASIBLE",
+            "team_reports": [
+              {
+                "team_id": "OTC GEN",
+                "method": "ORTOOLS_CPSAT",
+                "preset": "balanced",
+                "status": "UNKNOWN",
+                "feasible": false,
+                "solve_time_seconds": 2.345,
+                "time_limit_seconds": 4.0,
+                "reason": "Solver could not find a feasible full-coverage solution within capacity/lock constraints.",
+                "unserved": 0
+              },
+              {
+                "team_id": "OTC-1",
+                "method": "ORTOOLS_CPSAT",
+                "preset": "balanced",
+                "status": "FEASIBLE",
+                "feasible": true,
+                "is_proven_optimal": false,
+                "objective_value": 823654.0,
+                "best_bound": 420616.0,
+                "solve_time_seconds": 4.047,
+                "time_limit_seconds": 4.0,
+                "weights_used": {
+                  "workload_dev": 2.5,
+                  "potential_dev": 1.0,
+                  "travel": 0.6,
+                  "move_cost": 2.0,
+                  "r4_move_multiplier": 4.0
+                },
+                "moves_count": 38,
+                "r4_moves_count": 4,
+                "unserved": 0,
+                "assigned": 142
+              },
+              {
+                "team_id": "PAIN-1",
+                "method": "ORTOOLS_CPSAT",
+                "preset": "balanced",
+                "status": "FEASIBLE",
+                "feasible": true,
+                "is_proven_optimal": false,
+                "objective_value": 685637.0,
+                "best_bound": 299650.0,
+                "solve_time_seconds": 4.08,
+                "time_limit_seconds": 4.0,
+                "weights_used": {
+                  "workload_dev": 2.5,
+                  "potential_dev": 1.0,
+                  "travel": 0.6,
+                  "move_cost": 2.0,
+                  "r4_move_multiplier": 4.0
+                },
+                "moves_count": 28,
+                "r4_moves_count": 4,
+                "unserved": 0,
+                "assigned": 167
+              },
+              {
+                "team_id": "Vertex",
+                "method": "ORTOOLS_CPSAT",
+                "preset": "balanced",
+                "status": "FEASIBLE",
+                "feasible": true,
+                "is_proven_optimal": false,
+                "objective_value": 112305.0,
+                "best_bound": 111917.0,
+                "solve_time_seconds": 4.023,
+                "time_limit_seconds": 4.0,
+                "weights_used": {
+                  "workload_dev": 2.5,
+                  "potential_dev": 1.0,
+                  "travel": 0.6,
+                  "move_cost": 2.0,
+                  "r4_move_multiplier": 4.0
+                },
+                "moves_count": 43,
+                "r4_moves_count": 5,
+                "unserved": 0,
+                "assigned": 50
+              }
+            ],
+            "kmeans_benchmarks": [
+              {
+                "status": "BENCHMARK_ONLY",
+                "team_id": "OTC GEN",
+                "k_clusters": 22,
+                "seed": 42,
+                "cluster_size_min": 2,
+                "cluster_size_max": 13,
+                "cluster_size_mean": 6.41,
+                "inertia": 60816.7,
+                "note": "K-Means groups HCPs geographically without enforcing rep capacity, locks, or eligibility."
+              },
+              {
+                "status": "BENCHMARK_ONLY",
+                "team_id": "OTC-1",
+                "k_clusters": 23,
+                "seed": 42,
+                "cluster_size_min": 2,
+                "cluster_size_max": 15,
+                "cluster_size_mean": 6.17,
+                "inertia": 59640.72,
+                "note": "K-Means groups HCPs geographically without enforcing rep capacity, locks, or eligibility."
+              },
+              {
+                "status": "BENCHMARK_ONLY",
+                "team_id": "PAIN-1",
+                "k_clusters": 27,
+                "seed": 42,
+                "cluster_size_min": 1,
+                "cluster_size_max": 13,
+                "cluster_size_mean": 6.19,
+                "inertia": 58623.68,
+                "note": "K-Means groups HCPs geographically without enforcing rep capacity, locks, or eligibility."
+              },
+              {
+                "status": "BENCHMARK_ONLY",
+                "team_id": "Vertex",
+                "k_clusters": 8,
+                "seed": 42,
+                "cluster_size_min": 4,
+                "cluster_size_max": 10,
+                "cluster_size_mean": 6.25,
+                "inertia": 76596.14,
+                "note": "K-Means groups HCPs geographically without enforcing rep capacity, locks, or eligibility."
+              }
+            ],
+            "independent_verification": {
+              "feasible": false,
+              "violation_count": 1,
+              "violations": [
+                "Full coverage required, but 25 HCP-team pairs unassigned"
+              ],
+              "unserved_pairs": 25,
+              "over_capacity_reps": []
+            }
+          },
+          "kpis": {
+            "scenario_id": "SCEN_VERTEX_CARVE",
+            "evaluation_date": "2025-01-01",
+            "total_reps": 80,
+            "active_reps": 80,
+            "zero_capacity_reps": 0,
+            "total_capacity_hours": 31496.25,
+            "total_service_hours": 664.42,
+            "total_estimated_travel_hours": 1982.37,
+            "total_planned_workload_hours": 2646.79,
+            "total_opportunity_usd_qtr": 6075942.6,
+            "workload_mean": 33.0849,
+            "workload_pop_std": 23.8579,
+            "workload_cv": 0.721113,
+            "workload_p90_p10_gap": 50.037,
+            "utilization_mean": 0.0838,
+            "utilization_cv": 0.703266,
+            "potential_mean": 75949.2825,
+            "potential_cv": 0.866705,
+            "overloaded_reps": 0,
+            "underloaded_reps": 80,
+            "eligible_hcps": 500,
+            "assigned_hcps": 475,
+            "unassigned_hcps": 25,
+            "hcp_coverage_pct": 95.0,
+            "missed_r4_visits": 30,
+            "team_summary": [
+              {
+                "team_id": "OTC GEN",
+                "active_reps": 22,
+                "total_fte": 22.0,
+                "total_capacity_hours": 8629.15,
+                "assigned_hcps": 116,
+                "assigned_r4_hcps": 27,
+                "total_workload_hours": 599.47,
+                "total_service_hours": 170.82,
+                "total_travel_hours": 428.64,
+                "workload_cv": 0.644513,
+                "overloaded_reps": 0,
+                "underloaded_reps": 22
+              },
+              {
+                "team_id": "OTC-1",
+                "active_reps": 23,
+                "total_fte": 23.0,
+                "total_capacity_hours": 9045.0,
+                "assigned_hcps": 142,
+                "assigned_r4_hcps": 30,
+                "total_workload_hours": 872.22,
+                "total_service_hours": 212.72,
+                "total_travel_hours": 659.5,
+                "workload_cv": 0.854585,
+                "overloaded_reps": 0,
+                "underloaded_reps": 23
+              },
+              {
+                "team_id": "PAIN-1",
+                "active_reps": 27,
+                "total_fte": 27.0,
+                "total_capacity_hours": 10667.35,
+                "assigned_hcps": 167,
+                "assigned_r4_hcps": 33,
+                "total_workload_hours": 744.34,
+                "total_service_hours": 226.65,
+                "total_travel_hours": 517.69,
+                "workload_cv": 0.655171,
+                "overloaded_reps": 0,
+                "underloaded_reps": 27
+              },
+              {
+                "team_id": "Vertex",
+                "active_reps": 8,
+                "total_fte": 8.0,
+                "total_capacity_hours": 3154.75,
+                "assigned_hcps": 50,
+                "assigned_r4_hcps": 5,
+                "total_workload_hours": 430.76,
+                "total_service_hours": 54.23,
+                "total_travel_hours": 376.54,
+                "workload_cv": 0.099296,
+                "overloaded_reps": 0,
+                "underloaded_reps": 8
+              }
+            ]
+          },
+          "r4_disruption": {
+            "baseline_r4_pairs": 100,
+            "affected_r4_pairs": 23,
+            "r4_disruption_rate_pct": 23.0,
+            "repeat_switch_pairs": 0,
+            "coverage_loss_pairs": 10,
+            "return_to_original_pairs": 0,
+            "forced_moves": 5,
+            "avoidable_moves": 8,
+            "new_entrant_r4_pairs": 5,
+            "total_days_without_coverage": 900,
+            "censored_first_visits": 18
+          },
+          "handover_count": 23
+        }
+      }
+    },
+    "SCEN_BOUNDARY": {
+      "spec": {
+        "scenario_id": "SCEN_BOUNDARY",
+        "scenario_type": "TERRITORY_REDISTRIBUTION",
+        "name": "Territory Boundary Redistribution"
+      },
+      "info": {
+        "scenario_id": "SCEN_BOUNDARY",
+        "scenario_type": "TERRITORY_REDISTRIBUTION",
+        "name": "Territory Boundary Redistribution",
+        "effective_date": "2025-01-01",
+        "notes": "Reassigns a border cluster of HCPs to the nearest adjacent territory.",
+        "boundary_changes": {
+          "H0027": "T021",
+          "H0089": "T021",
+          "H0107": "T021",
+          "H0111": "T021",
+          "H0115": "T021",
+          "H0134": "T021"
+        }
+      },
+      "unoptimized_shock_kpis": {
+        "scenario_id": "SCEN_BOUNDARY",
+        "evaluation_date": "2025-01-01",
+        "total_reps": 80,
+        "active_reps": 80,
+        "zero_capacity_reps": 0,
+        "total_capacity_hours": 31496.25,
+        "total_service_hours": 699.94,
+        "total_estimated_travel_hours": 2118.65,
+        "total_planned_workload_hours": 2818.64,
+        "total_opportunity_usd_qtr": 6409981.2,
+        "workload_mean": 35.233,
+        "workload_pop_std": 23.9886,
+        "workload_cv": 0.680856,
+        "workload_p90_p10_gap": 57.025,
+        "utilization_mean": 0.0897,
+        "utilization_cv": 0.681823,
+        "potential_mean": 80124.765,
+        "potential_cv": 0.533773,
+        "overloaded_reps": 0,
+        "underloaded_reps": 80,
+        "eligible_hcps": 500,
+        "assigned_hcps": 500,
+        "unassigned_hcps": 0,
+        "hcp_coverage_pct": 100.0,
+        "missed_r4_visits": 0,
+        "team_summary": [
+          {
+            "team_id": "OTC GEN",
+            "active_reps": 26,
+            "total_fte": 26.0,
+            "total_capacity_hours": 10175.25,
+            "assigned_hcps": 166,
+            "assigned_r4_hcps": 34,
+            "total_workload_hours": 840.96,
+            "total_service_hours": 232.3,
+            "total_travel_hours": 608.63,
+            "workload_cv": 0.641353,
+            "overloaded_reps": 0,
+            "underloaded_reps": 26
+          },
+          {
+            "team_id": "OTC-1",
+            "active_reps": 27,
+            "total_fte": 27.0,
+            "total_capacity_hours": 10653.65,
+            "assigned_hcps": 167,
+            "assigned_r4_hcps": 33,
+            "total_workload_hours": 1144.31,
+            "total_service_hours": 240.98,
+            "total_travel_hours": 903.27,
+            "workload_cv": 0.667062,
+            "overloaded_reps": 0,
+            "underloaded_reps": 27
+          },
+          {
+            "team_id": "PAIN-1",
+            "active_reps": 27,
+            "total_fte": 27.0,
+            "total_capacity_hours": 10667.35,
+            "assigned_hcps": 167,
+            "assigned_r4_hcps": 33,
+            "total_workload_hours": 833.37,
+            "total_service_hours": 226.66,
+            "total_travel_hours": 606.75,
+            "workload_cv": 0.658556,
+            "overloaded_reps": 0,
+            "underloaded_reps": 27
+          }
+        ]
+      },
+      "greedy": {
+        "solver_report": {
+          "scenario_id": "SCEN_BOUNDARY",
+          "method": "greedy",
+          "preset": "balanced",
+          "allow_unserved_fallback": false,
+          "overall_status": "FEASIBLE",
+          "team_reports": [
+            {
+              "method": "GREEDY_CAPACITY",
+              "team_id": "OTC GEN",
+              "status": "FEASIBLE",
+              "unserved": 0,
+              "assigned": 166
+            },
+            {
+              "method": "GREEDY_CAPACITY",
+              "team_id": "OTC-1",
+              "status": "FEASIBLE",
+              "unserved": 0,
+              "assigned": 167
+            },
+            {
+              "method": "GREEDY_CAPACITY",
+              "team_id": "PAIN-1",
+              "status": "FEASIBLE",
+              "unserved": 0,
+              "assigned": 167
+            }
+          ],
+          "kmeans_benchmarks": [
+            {
+              "status": "BENCHMARK_ONLY",
+              "team_id": "OTC GEN",
+              "k_clusters": 26,
+              "seed": 42,
+              "cluster_size_min": 2,
+              "cluster_size_max": 11,
+              "cluster_size_mean": 6.38,
+              "inertia": 59419.42,
+              "note": "K-Means groups HCPs geographically without enforcing rep capacity, locks, or eligibility."
+            },
+            {
+              "status": "BENCHMARK_ONLY",
+              "team_id": "OTC-1",
+              "k_clusters": 27,
+              "seed": 42,
+              "cluster_size_min": 3,
+              "cluster_size_max": 14,
+              "cluster_size_mean": 6.19,
+              "inertia": 59920.12,
+              "note": "K-Means groups HCPs geographically without enforcing rep capacity, locks, or eligibility."
+            },
+            {
+              "status": "BENCHMARK_ONLY",
+              "team_id": "PAIN-1",
+              "k_clusters": 27,
+              "seed": 42,
+              "cluster_size_min": 1,
+              "cluster_size_max": 13,
+              "cluster_size_mean": 6.19,
+              "inertia": 58623.68,
+              "note": "K-Means groups HCPs geographically without enforcing rep capacity, locks, or eligibility."
+            }
+          ],
+          "independent_verification": {
+            "feasible": true,
+            "violation_count": 0,
+            "violations": [],
+            "unserved_pairs": 0,
+            "over_capacity_reps": []
+          }
+        },
+        "kpis": {
+          "scenario_id": "SCEN_BOUNDARY",
+          "evaluation_date": "2025-01-01",
+          "total_reps": 80,
+          "active_reps": 80,
+          "zero_capacity_reps": 0,
+          "total_capacity_hours": 31496.25,
+          "total_service_hours": 699.92,
+          "total_estimated_travel_hours": 1738.9,
+          "total_planned_workload_hours": 2438.83,
+          "total_opportunity_usd_qtr": 6409981.2,
+          "workload_mean": 30.4854,
+          "workload_pop_std": 17.2202,
+          "workload_cv": 0.564866,
+          "workload_p90_p10_gap": 42.401,
+          "utilization_mean": 0.0773,
+          "utilization_cv": 0.551372,
+          "potential_mean": 80124.765,
+          "potential_cv": 0.605597,
+          "overloaded_reps": 0,
+          "underloaded_reps": 80,
+          "eligible_hcps": 500,
+          "assigned_hcps": 500,
+          "unassigned_hcps": 0,
+          "hcp_coverage_pct": 100.0,
+          "missed_r4_visits": 0,
+          "team_summary": [
+            {
+              "team_id": "OTC GEN",
+              "active_reps": 26,
+              "total_fte": 26.0,
+              "total_capacity_hours": 10175.25,
+              "assigned_hcps": 166,
+              "assigned_r4_hcps": 34,
+              "total_workload_hours": 772.17,
+              "total_service_hours": 232.31,
+              "total_travel_hours": 539.88,
+              "workload_cv": 0.461351,
+              "overloaded_reps": 0,
+              "underloaded_reps": 26
+            },
+            {
+              "team_id": "OTC-1",
+              "active_reps": 27,
+              "total_fte": 27.0,
+              "total_capacity_hours": 10653.65,
+              "assigned_hcps": 167,
+              "assigned_r4_hcps": 33,
+              "total_workload_hours": 940.17,
+              "total_service_hours": 240.98,
+              "total_travel_hours": 699.17,
+              "workload_cv": 0.596382,
+              "overloaded_reps": 0,
+              "underloaded_reps": 27
+            },
+            {
+              "team_id": "PAIN-1",
+              "active_reps": 27,
+              "total_fte": 27.0,
+              "total_capacity_hours": 10667.35,
+              "assigned_hcps": 167,
+              "assigned_r4_hcps": 33,
+              "total_workload_hours": 726.49,
+              "total_service_hours": 226.63,
+              "total_travel_hours": 499.85,
+              "workload_cv": 0.568981,
+              "overloaded_reps": 0,
+              "underloaded_reps": 27
+            }
+          ]
+        },
+        "r4_disruption": {
+          "baseline_r4_pairs": 100,
+          "affected_r4_pairs": 37,
+          "r4_disruption_rate_pct": 37.0,
+          "repeat_switch_pairs": 0,
+          "coverage_loss_pairs": 0,
+          "return_to_original_pairs": 0,
+          "forced_moves": 0,
+          "avoidable_moves": 37,
+          "new_entrant_r4_pairs": 0,
+          "total_days_without_coverage": 0,
+          "censored_first_visits": 37
+        }
+      },
+      "cpsat": {
+        "balanced": {
+          "solver_report": {
+            "scenario_id": "SCEN_BOUNDARY",
+            "method": "cpsat",
+            "preset": "balanced",
+            "allow_unserved_fallback": false,
+            "overall_status": "FEASIBLE",
+            "team_reports": [
+              {
+                "team_id": "OTC GEN",
+                "method": "ORTOOLS_CPSAT",
+                "preset": "balanced",
+                "status": "FEASIBLE",
+                "feasible": true,
+                "is_proven_optimal": false,
+                "objective_value": 688449.0,
+                "best_bound": 262399.0,
+                "solve_time_seconds": 4.093,
+                "time_limit_seconds": 4.0,
+                "weights_used": {
+                  "workload_dev": 2.5,
+                  "potential_dev": 1.0,
+                  "travel": 0.6,
+                  "move_cost": 2.0,
+                  "r4_move_multiplier": 4.0
+                },
+                "moves_count": 26,
+                "r4_moves_count": 2,
+                "unserved": 0,
+                "assigned": 166
+              },
+              {
+                "team_id": "OTC-1",
+                "method": "ORTOOLS_CPSAT",
+                "preset": "balanced",
+                "status": "FEASIBLE",
+                "feasible": true,
+                "is_proven_optimal": false,
+                "objective_value": 827492.0,
+                "best_bound": 394670.0,
+                "solve_time_seconds": 4.077,
+                "time_limit_seconds": 4.0,
+                "weights_used": {
+                  "workload_dev": 2.5,
+                  "potential_dev": 1.0,
+                  "travel": 0.6,
+                  "move_cost": 2.0,
+                  "r4_move_multiplier": 4.0
+                },
+                "moves_count": 52,
+                "r4_moves_count": 7,
+                "unserved": 0,
+                "assigned": 167
+              },
+              {
+                "team_id": "PAIN-1",
+                "method": "ORTOOLS_CPSAT",
+                "preset": "balanced",
+                "status": "FEASIBLE",
+                "feasible": true,
+                "is_proven_optimal": false,
+                "objective_value": 323897.0,
+                "best_bound": 301015.0,
+                "solve_time_seconds": 4.075,
+                "time_limit_seconds": 4.0,
+                "weights_used": {
+                  "workload_dev": 2.5,
+                  "potential_dev": 1.0,
+                  "travel": 0.6,
+                  "move_cost": 2.0,
+                  "r4_move_multiplier": 4.0
+                },
+                "moves_count": 65,
+                "r4_moves_count": 13,
+                "unserved": 0,
+                "assigned": 167
+              }
+            ],
+            "kmeans_benchmarks": [
+              {
+                "status": "BENCHMARK_ONLY",
+                "team_id": "OTC GEN",
+                "k_clusters": 26,
+                "seed": 42,
+                "cluster_size_min": 2,
+                "cluster_size_max": 11,
+                "cluster_size_mean": 6.38,
+                "inertia": 59419.42,
+                "note": "K-Means groups HCPs geographically without enforcing rep capacity, locks, or eligibility."
+              },
+              {
+                "status": "BENCHMARK_ONLY",
+                "team_id": "OTC-1",
+                "k_clusters": 27,
+                "seed": 42,
+                "cluster_size_min": 3,
+                "cluster_size_max": 14,
+                "cluster_size_mean": 6.19,
+                "inertia": 59920.12,
+                "note": "K-Means groups HCPs geographically without enforcing rep capacity, locks, or eligibility."
+              },
+              {
+                "status": "BENCHMARK_ONLY",
+                "team_id": "PAIN-1",
+                "k_clusters": 27,
+                "seed": 42,
+                "cluster_size_min": 1,
+                "cluster_size_max": 13,
+                "cluster_size_mean": 6.19,
+                "inertia": 58623.68,
+                "note": "K-Means groups HCPs geographically without enforcing rep capacity, locks, or eligibility."
+              }
+            ],
+            "independent_verification": {
+              "feasible": true,
+              "violation_count": 0,
+              "violations": [],
+              "unserved_pairs": 0,
+              "over_capacity_reps": []
+            }
+          },
+          "kpis": {
+            "scenario_id": "SCEN_BOUNDARY",
+            "evaluation_date": "2025-01-01",
+            "total_reps": 80,
+            "active_reps": 80,
+            "zero_capacity_reps": 0,
+            "total_capacity_hours": 31496.25,
+            "total_service_hours": 699.93,
+            "total_estimated_travel_hours": 1797.88,
+            "total_planned_workload_hours": 2497.87,
+            "total_opportunity_usd_qtr": 6409981.2,
+            "workload_mean": 31.2234,
+            "workload_pop_std": 19.6644,
+            "workload_cv": 0.629796,
+            "workload_p90_p10_gap": 37.554,
+            "utilization_mean": 0.0791,
+            "utilization_cv": 0.616664,
+            "potential_mean": 80124.765,
+            "potential_cv": 0.708082,
+            "overloaded_reps": 0,
+            "underloaded_reps": 80,
+            "eligible_hcps": 500,
+            "assigned_hcps": 500,
+            "unassigned_hcps": 0,
+            "hcp_coverage_pct": 100.0,
+            "missed_r4_visits": 0,
+            "team_summary": [
+              {
+                "team_id": "OTC GEN",
+                "active_reps": 26,
+                "total_fte": 26.0,
+                "total_capacity_hours": 10175.25,
+                "assigned_hcps": 166,
+                "assigned_r4_hcps": 34,
+                "total_workload_hours": 822.26,
+                "total_service_hours": 232.31,
+                "total_travel_hours": 589.94,
+                "workload_cv": 0.610894,
+                "overloaded_reps": 0,
+                "underloaded_reps": 26
+              },
+              {
+                "team_id": "OTC-1",
+                "active_reps": 27,
+                "total_fte": 27.0,
+                "total_capacity_hours": 10653.65,
+                "assigned_hcps": 167,
+                "assigned_r4_hcps": 33,
+                "total_workload_hours": 883.16,
+                "total_service_hours": 240.97,
+                "total_travel_hours": 642.14,
+                "workload_cv": 0.794822,
+                "overloaded_reps": 0,
+                "underloaded_reps": 27
+              },
+              {
+                "team_id": "PAIN-1",
+                "active_reps": 27,
+                "total_fte": 27.0,
+                "total_capacity_hours": 10667.35,
+                "assigned_hcps": 167,
+                "assigned_r4_hcps": 33,
+                "total_workload_hours": 792.45,
+                "total_service_hours": 226.65,
+                "total_travel_hours": 565.8,
+                "workload_cv": 0.348337,
+                "overloaded_reps": 0,
+                "underloaded_reps": 27
+              }
+            ]
+          },
+          "r4_disruption": {
+            "baseline_r4_pairs": 100,
+            "affected_r4_pairs": 22,
+            "r4_disruption_rate_pct": 22.0,
+            "repeat_switch_pairs": 0,
+            "coverage_loss_pairs": 0,
+            "return_to_original_pairs": 0,
+            "forced_moves": 0,
+            "avoidable_moves": 22,
+            "new_entrant_r4_pairs": 0,
+            "total_days_without_coverage": 0,
+            "censored_first_visits": 22
+          },
+          "handover_count": 22
+        }
+      }
+    }
+  }
+}

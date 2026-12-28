@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Environment
+.env
+.env.local
+
+# Local generated data & outputs (keep repo clean)
+outputs/
+exports/
+Data/generated/
+Data/imports/
+*.duckdb
+*.duckdb.wal
+*.sqlite
+*.db
+
+# OS / IDE
+.DS_Store
+.vscode/
+.idea/
+*.log
+

@@ -1,423 +1,141 @@
 # Pharma Sales Force Effectiveness & Territory Optimization
 
-**End-to-End Pharma Analytics Project using Python, SQL & Power BI**
+**End-to-End Pharma SFE Planning Tool: Territory Alignment, Workload Balancing, Staffing-Shock Simulation, OR-Tools Optimization & R4 Handovers**
 
-An analytics project focused on **pharmaceutical sales force effectiveness, territory performance, physician coverage, product performance, and revenue opportunity identification**.
+> **Disclaimer & Attribution:** This repository extends the original portfolio project [`TheChoudhari/Pharma-SFE-Territory-Optimization`](https://github.com/TheChoudhari/Pharma-SFE-Territory-Optimization) while preserving all original files (`Data/raw/`, `Data/analysis/`, `screenshots/`, `src/generate_pharma_data.py`, `src/pharma_sql_analysis.py`).  
+> All planning datasets, fictional coordinates, and team labels (`PAIN-1`, `OTC-1`, `OTC GEN`, `Vertex`) are **100% synthetic demo assumptions** with pseudonymous IDs only (`R001`, `H0001`, `T001`). This project is an independent portfolio simulation inspired by a pharmaceutical SFE internship case — it does **not** use Dr. Reddy's internal data, policies, or results.
 
-The project uses a synthetic pharmaceutical dataset to analyze whether sales-force deployment is aligned with market potential and to identify territories and healthcare professionals (HCPs) where additional coverage could improve business performance.
-
-![Python](https://img.shields.io/badge/Python-3.12-blue?logo=python&logoColor=white)
+![Python](https://img.shields.io/badge/Python-3.10+-blue?logo=python&logoColor=white)
 ![DuckDB](https://img.shields.io/badge/SQL-DuckDB-yellow?logo=duckdb)
-![Pandas](https://img.shields.io/badge/Pandas-2.0-150458?logo=pandas)
-![Power BI](https://img.shields.io/badge/Power%20BI-Dashboard-yellow?logo=powerbi)
+![OR--Tools](https://img.shields.io/badge/Optimization-OR--Tools%20CP--SAT-green)
+![FastAPI](https://img.shields.io/badge/API-FastAPI-009688?logo=fastapi&logoColor=white)
+![Streamlit](https://img.shields.io/badge/UI-Streamlit-FF4B4B?logo=streamlit&logoColor=white)
 
 ---
 
-## Project Overview
-
-Pharmaceutical companies need to ensure that their sales representatives are deployed toward territories and healthcare professionals with the greatest business potential.
-
-This project analyzes:
-
-* Territory-level revenue performance
-* Market potential vs. realized revenue
-* Sales representative productivity
-* HCP coverage and visit frequency
-* Product portfolio performance
-* Promotional channel effectiveness
-
-The workflow follows an end-to-end analytics pipeline:
-
-**Raw Data → Python → SQL Analysis → Power BI → Business Insights**
-
----
-
-## Business Objectives
-
-The main objectives of the project are to:
-
-1. Identify territories where market potential is significantly higher than realized revenue.
-2. Evaluate sales representative productivity across territories.
-3. Identify high-value HCPs with potential coverage gaps.
-4. Analyze product performance and portfolio positioning.
-5. Compare promotional channels based on conversion and cost efficiency.
-6. Develop data-driven recommendations for improving sales-force allocation.
-
----
-
-## Dataset
-
-The project uses a **synthetic pharmaceutical dataset** designed to represent a mid-size pharmaceutical company's sales operations.
-
-| Table       | Records | Description                                         |
-| ----------- | ------: | --------------------------------------------------- |
-| Territories |      50 | Territory, region, market potential and competition |
-| Reps        |      80 | Sales representatives and productivity information  |
-| Physicians  |     500 | HCP profiles, specialties and prescribing volume    |
-| Products    |       6 | Products, therapeutic areas and market information  |
-| Sales       |   5,701 | Monthly sales transactions                          |
-| Call Logs   |  17,019 | Rep-HCP interactions and outcomes                   |
-
-**Analysis period:** January 2023 – December 2024
-**FY2024 Revenue:** ~$14.3M
-**Geographic coverage:** 23 US states
-
----
-
-## Key Business Questions
-
-### Territory Performance
-
-* Which territories generate the highest revenue?
-* Which territories have high market potential but low revenue realization?
-* Where are the largest revenue opportunity gaps?
-* Is sales performance aligned with market potential?
-
-### Sales Force Effectiveness
-
-* Which representatives have the highest productivity?
-* How frequently are representatives interacting with HCPs?
-* What is the relationship between sales activity and conversion?
-* Are sales resources concentrated in the right territories?
-
-### HCP Coverage
-
-* Which high-value physicians receive insufficient sales coverage?
-* How does visit frequency vary across HCP tiers?
-* Which HCPs represent the largest potential revenue opportunity?
-
-### Product Performance
-
-* Which products contribute the most revenue?
-* Which products have high growth potential?
-* How can products be categorized using a BCG-style portfolio framework?
-
-### Promotional Effectiveness
-
-* Which promotional channels generate the best conversion rates?
-* What is the cost per conversion?
-* Which channels provide the strongest return on promotional spending?
-
----
-
-## Analytical Methodology
-
-### 1. Data Generation & Preparation
-
-Python was used to generate and prepare the synthetic dataset.
-
-Key activities include:
-
-* Creating relational datasets representing pharma sales operations
-* Generating territory, rep, HCP, product, sales and call-log data
-* Introducing realistic differences in territory potential and sales performance
-* Creating relationships between representatives, territories and HCPs
-* Preparing data for SQL-based analysis
-
-The dataset follows a **star-schema-style structure** suitable for analytical workloads.
-
----
-
-### 2. SQL Analysis
-
-**DuckDB SQL** was used to perform the main analytical calculations.
-
-Six analytical modules were developed:
-
-| Module | Analysis                  | Output                               |
-| ------ | ------------------------- | ------------------------------------ |
-| M1     | Sales Performance         | Territory performance and rankings   |
-| M2     | Whitespace Analysis       | Market potential vs. revenue         |
-| M3     | Sales Force Effectiveness | Rep productivity and activity        |
-| M4     | HCP Coverage              | Coverage gaps and opportunity        |
-| M5     | Product Portfolio         | Product performance and BCG analysis |
-| M6     | Promotional Response      | Channel conversion and ROI           |
-
-SQL techniques used include:
-
-* Aggregations
-* `GROUP BY`
-* `CASE WHEN`
-* CTEs
-* Window functions
-* Ranking
-* Joins
-* Revenue and KPI calculations
-
----
-
-## Whitespace Analysis
-
-One of the main analyses compares **market potential with actual revenue**.
-
-### Key Metrics
-
-**Potential Revenue**
-
-```text
-Potential Revenue = Market Potential Index × $8,500
-```
-
-**Realization Rate**
-
-```text
-Realization Rate = Actual Revenue / Potential Revenue × 100
-```
-
-**Opportunity Gap**
-
-```text
-Opportunity Gap = Potential Revenue − Actual Revenue
-```
-
-Territories are then classified into four groups:
-
-| Quadrant   | Market Potential | Revenue | Interpretation                  |
-| ---------- | ---------------- | ------- | ------------------------------- |
-| Whitespace | High             | Low     | High opportunity                |
-| Star       | High             | High    | Strong performance              |
-| Saturated  | Low              | High    | Potentially diminishing returns |
-| Abandon    | Low              | Low     | Lower priority                  |
-
-This helps identify where additional sales-force attention could potentially generate greater returns.
-
----
-
-## HCP Coverage Analysis
-
-HCPs are segmented into **Tier A, B and C** based on prescribing volume.
-
-The analysis evaluates:
-
-* Monthly prescription volume
-* Number of representative interactions
-* Average visit frequency
-* Conversion activity
-* Potential revenue contribution
-
-A key objective is to identify **high-value HCPs receiving relatively low sales coverage**.
-
-This provides a data-driven approach to prioritizing field-force activity.
-
----
-
-## Product Portfolio Analysis
-
-Products are evaluated using a **BCG-style portfolio framework** based on market growth and market share.
-
-The portfolio is divided into:
-
-* ⭐ **Stars** — high growth, high market share
-* 💰 **Cash Cows** — low growth, high market share
-* ❓ **Question Marks** — high growth, lower market share
-* 🐕 **Dogs** — low growth, low market share
-
-This analysis helps identify products that may require additional sales and promotional attention.
-
----
-
-## Power BI Dashboard
-
-The analysis outputs are connected to **Power BI** to create an interactive management dashboard.
-
-### Page 1 — Executive Overview
-
-Includes:
-
-* FY2024 revenue
-* YoY growth
-* Total whitespace opportunity
-* Active territories
-* Revenue by region
-* Top-performing territories
-
-![Executive Overview](screenshots/dashboard1_executive_summary.png)
-
----
-
-### Page 2 — Whitespace & Territory Analysis
-
-Includes:
-
-* Number of whitespace territories
-* Total opportunity gap
-* Star territories
-* Average realization rate
-* Market potential vs. revenue scatter plot
-* State-level opportunity analysis
-
-![Whitespace Analysis](screenshots/dashboard2_whitespace_analysis.png)
-
----
-
-## Key Findings
-
-The analysis identified several important patterns:
-
-### 1. Territory Performance Gap
-
-Some territories have substantially higher market potential but significantly lower realized revenue.
-
-This indicates potential opportunities for improving sales-force allocation rather than treating all territories equally.
-
-### 2. HCP Coverage Gaps
-
-A number of high-volume prescribers receive relatively low representative coverage.
-
-Prioritizing these HCPs could potentially improve revenue protection and sales-force effectiveness.
-
-### 3. Promotional Channel Efficiency
-
-Different promotional channels have significantly different conversion costs.
-
-Comparing cost per conversion provides a basis for reallocating promotional resources toward more efficient channels.
-
-### 4. Product Growth Opportunities
-
-Some products show stronger market growth but relatively lower market share.
-
-These products can be evaluated for additional sales-force and promotional investment.
-
-### 5. Uneven Rep Productivity
-
-Representative productivity varies across territories, highlighting the importance of considering both **market potential and sales-force effectiveness** when allocating resources.
-
----
-
-## Business Recommendations
-
-Based on the analysis:
-
-1. **Prioritize high-potential, underperforming territories** for additional sales-force attention.
-2. **Increase coverage of high-value HCPs** where visit frequency is below the desired level.
-3. **Evaluate promotional channels using cost-per-conversion and ROI** before reallocating spending.
-4. **Focus product detailing on high-growth opportunities** while maintaining strong-performing products.
-5. **Use territory-level KPIs to continuously monitor sales-force effectiveness.**
-
----
-
-## Project Architecture
-
-```text
-Pharma-SFE-Territory-Optimization/
-│
-├── data/
-│   ├── raw/
-│   │   ├── territories.csv
-│   │   ├── products.csv
-│   │   ├── reps.csv
-│   │   ├── physicians.csv
-│   │   ├── sales.csv
-│   │   └── call_logs.csv
-│   │
-│   └── analysis/
-│       ├── m1_sales_performance.csv
-│       ├── m2_whitespace_analysis.csv
-│       ├── m3_sfe_metrics.csv
-│       ├── m4_hcp_coverage_gap.csv
-│       ├── m5_product_portfolio.csv
-│       ├── m6_promotional_response.csv
-│       ├── state_map_data.csv
-│       └── kpi_summary.csv
-│
-├── src/
-│   ├── generate_pharma_data.py
-│   └── pharma_sql_analysis.py
-│
-├── screenshots/
-│   ├── dashboard1_executive_summary.png
-│   └── dashboard2_whitespace_analysis.png
-│
-├── requirements.txt
-└── README.md
+## Architecture Diagram
+
+```mermaid
+flowchart LR
+    RAW["Data/raw/*.csv (Observed Synthetic 2023-2024)"] --> DG["src/sfe/data_gen.py (Seed=42, Fictional Grid)"]
+    IMP["CSV/XLSX Upload"] --> IM["src/sfe/importer.py (Aliases, Fuzzy, Rejects)"]
+    DG --> MODEL["src/sfe/model.py + DuckDB SQL Views"]
+    MODEL --> MET["src/sfe/metrics.py (Indices, CV, R4 Disruption)"]
+    MODEL --> SCEN["src/sfe/scenarios.py (PAIN-1, Vertex, Vacancy, Joiner)"]
+    SCEN --> OPT["src/sfe/optimizer.py (Greedy, K-Means, OR-Tools CP-SAT)"]
+    OPT --> HO["src/sfe/handovers.py (R4 Checklist + SOP Search)"]
+    MODEL --> EXP["src/sfe/exporter.py (sfe_v1 + Power BI CSVs)"]
+    MET --> API["src/api/main.py (FastAPI)"]
+    OPT --> API
+    HO --> API
+    MET --> UI["src/app/dashboard.py (Streamlit 6 Tabs)"]
+    OPT --> UI
+    HO --> UI
 ```
 
 ---
 
-## Tech Stack
-
-| Area              | Tools         |
-| ----------------- | ------------- |
-| Programming       | Python        |
-| Data Manipulation | Pandas, NumPy |
-| Data Generation   | Faker         |
-| SQL Analytics     | DuckDB        |
-| Visualization     | Power BI      |
-| BI Calculations   | DAX           |
-| Version Control   | Git, GitHub   |
-
----
-
-## Skills Demonstrated
-
-### Technical Skills
-
-* Python data analysis
-* Pandas & NumPy
-* SQL
-* CTEs and window functions
-* Data cleaning and transformation
-* Data modeling
-* KPI development
-* Power BI dashboard development
-* DAX
-* Business intelligence
-
-### Business & Analytical Skills
-
-* Sales force effectiveness analysis
-* Territory optimization
-* Whitespace analysis
-* HCP segmentation
-* Product portfolio analysis
-* Promotional ROI analysis
-* Opportunity sizing
-* Data-driven business recommendations
-
----
-
-## How to Run
+## Quick Start (Clean Local Setup)
 
 ```bash
-# Clone the repository
-git clone https://github.com/TheChoudhari/Pharma-SFE-Territory-Optimization.git
-
 cd Pharma-SFE-Territory-Optimization
 
-# Install dependencies
-pip install -r requirements.txt
+# 1. Create virtual environment & install dependencies
+python3 -m venv .venv
+.venv/bin/pip install --upgrade pip
+.venv/bin/pip install -r requirements.txt
 
-# Generate the synthetic dataset
-python src/generate_pharma_data.py
+# 2. One-command pipeline: build data, reconcile sales, export sfe_v1 & Power BI, run scenarios & reports
+.venv/bin/python -m src.sfe.pipeline --seed 42 --solver-time-limit 4.0
 
-# Run the SQL analysis
-python src/pharma_sql_analysis.py
+# 3. Run acceptance & integration test suite (15 tests)
+.venv/bin/pytest -v
+
+# 4. Launch FastAPI backend (http://127.0.0.1:8000/docs)
+.venv/bin/uvicorn src.api.main:app --reload --port 8000
+
+# 5. Launch Streamlit dashboard (http://localhost:8501)
+.venv/bin/streamlit run src/app/dashboard.py
 ```
-
-The generated analytical outputs are stored in:
-
-```text
-data/analysis/
-```
-
-These outputs can then be loaded into Power BI for dashboard development.
 
 ---
 
-## Future Enhancements
+## Example API Requests
 
-Possible improvements include:
+```bash
+# Health check
+curl http://127.0.0.1:8000/health
 
-* Automated Power BI data refresh
-* Additional territory optimization algorithms
-* Predictive sales forecasting
-* Rep-to-territory optimization
-* HCP response prediction
-* Time-series forecasting
-* Automated KPI reporting
+# Baseline KPIs + sales reconciliation + deterministic narrative
+curl "http://127.0.0.1:8000/baseline?overload_threshold=1.0&underload_threshold=0.65"
+
+# Create PAIN-1 attrition scenario (isolated copy; BASELINE immutable)
+curl -X POST http://127.0.0.1:8000/scenarios \
+  -H "Content-Type: application/json" \
+  -d '{"scenario_id":"SCEN_DEMO","scenario_type":"PAIN1_ATTRITION","name":"PAIN-1 Demo","effective_date":"2025-01-01"}'
+
+# Optimize with OR-Tools CP-SAT
+curl -X POST http://127.0.0.1:8000/optimize \
+  -H "Content-Type: application/json" \
+  -d '{"scenario_id":"SCEN_DEMO","method":"cpsat","preset":"balanced","solver_time_limit_seconds":6.0}'
+
+# Fetch R4 handover checklist
+curl http://127.0.0.1:8000/scenarios/SCEN_DEMO/handovers
+
+# Local deterministic SOP search with citations
+curl "http://127.0.0.1:8000/sop/search?q=absent+outgoing+rep"
+```
 
 ---
 
-## Disclaimer
+## Core Formulas & Assumptions
 
-This project uses **synthetic data** created for educational and portfolio purposes. It does not represent actual pharmaceutical company data, physician information, or commercial performance.
+- **Required service hours:** `sum(planned_visits_qtr × minutes_per_visit / 60)`
+- **Estimated travel hours:** `2 × (hypot(Δx, Δy) × 1.25 detour) × (planned_visits_qtr × 0.5 clustered trips) / 35 km/h` *(kept separate from observed travel)*
+- **Available field hours:** `max(0, (working_days − leave_days) × hours_per_day − non_field_hours) × fte × ramp_factor` *(no double deductions)*
+- **Utilization:** `planned_workload_hours / available_field_hours` *(zero capacity flagged explicitly with `NaN` utilization)*
+- **Workload / Potential Index:** `100 × unit_value / peer_mean` within team & period; population CV (`ddof=0`)
+- **R4 Disruption Rate:** `distinct eligible baseline R4 HCP–team pairs experiencing any owner change or coverage loss / distinct eligible baseline R4 pairs` *(counts intermediate switches even if final owner returns to baseline)*
+- **Frozen Tiers (illustrative):** `R4` top 20%, `R3` next 30%, `R2` next 30%, `R1` bottom 20%
+
+---
+
+## Standardized `sfe_v1` Export (for Project 2 Integration)
+
+Generated at `exports/sfe_v1/` (baseline only by default):
+- `territories.csv` (`territory_id`, `region` — 50 rows)
+- `territory_period.csv` (`territory_id`, `quarter_start`, `sales`, `assigned_target`, `market_potential`, `capacity_hours`, `planned_workload_hours`, `competition_index`, `as_of_date` — 800 rows = 50 territories × 16 quarters `2021-01-01 .. 2024-10-01`)
+- `manifest.json` (seed, currency, units, date ranges, sources, simulation flags, validation summary)
+- `sample/` (compact 5 territories × 4 quarters subset)
+
+---
+
+## What Was Reused vs. Added
+
+| Category | Details |
+|---|---|
+| **Reused (preserved unchanged)** | `Data/raw/*.csv`, `Data/analysis/*.csv`, `screenshots/*.png`, `src/generate_pharma_data.py`, `src/pharma_sql_analysis.py` |
+| **Added** | `src/sfe/` (`config`, `model`, `data_gen`, `metrics`, `importer`, `scenarios`, `optimizer`, `handovers`, `exporter`, `ai_summary`, `pipeline`), `src/api/main.py`, `src/app/dashboard.py`, `docs/data_audit.md`, `docs/R4_handover_SOP.md`, `docs/powerbi_guide.md`, `reports/business_report.md`, `tests/test_acceptance.py`, `tests/test_api_and_importer.py`, `.env.example`, `.gitignore`, `pyproject.toml` |
+
+---
+
+## Key Documentation & Artifacts
+
+- Data audit & gap analysis: [`docs/data_audit.md`](docs/data_audit.md)
+- R4 Handover SOP: [`docs/R4_handover_SOP.md`](docs/R4_handover_SOP.md)
+- Power BI import guide & DAX measures: [`docs/powerbi_guide.md`](docs/powerbi_guide.md)
+- Business report & honest findings: [`reports/business_report.md`](reports/business_report.md)
+- Reproducible summary JSON: [`reports/run_summary.json`](reports/run_summary.json)
+
+---
+
+## Short Interview Walkthrough (One Decision & Trade-off)
+
+> *"When 3 high-load reps exited `PAIN-1` (vacating 35 HCPs and 9 `R4` accounts), a greedy capacity rebalance restored 100% coverage and cut workload CV from `0.681` to `0.554`, **but** it triggered **39% `R4` disruption** (`30` avoidable moves). By switching to a constrained OR-Tools CP-SAT model with `low_disruption` weights, we restored 100% coverage with **zero avoidable `R4` moves** (`9.0%` disruption — strictly forced moves only), and our `balanced` preset traded 13 avoidable `R4` moves to cut `OTC GEN` CV from `0.641` to `0.204`. I also reported honestly that a 4-second `workload_first` run returned a worse feasible incumbent (`CV = 0.929`), proving why independent verification and explicit optimality-gap reporting matter in operations modeling."*
+
+---
+
+## Original Power BI Screenshots (Preserved)
+
+![Executive Overview](screenshots/dashboard1_executive_summary.png)
+![Whitespace Analysis](screenshots/dashboard2_whitespace_analysis.png)
