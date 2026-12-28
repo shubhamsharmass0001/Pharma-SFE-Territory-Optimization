@@ -2,9 +2,8 @@
 
 **End-to-End Pharma SFE Planning Tool: Territory Alignment, Workload Balancing, Staffing-Shock Simulation, OR-Tools Optimization & R4 Handovers**
 
-> **Disclaimer & Attribution:** This repository extends the original portfolio project [`TheChoudhari/Pharma-SFE-Territory-Optimization`](https://github.com/TheChoudhari/Pharma-SFE-Territory-Optimization) while preserving all original files (`Data/raw/`, `Data/analysis/`, `screenshots/`, `src/generate_pharma_data.py`, `src/pharma_sql_analysis.py`).  
-> All planning datasets, fictional coordinates, and team labels (`PAIN-1`, `OTC-1`, `OTC GEN`, `Vertex`) are **100% synthetic demo assumptions** with pseudonymous IDs only (`R001`, `H0001`, `T001`). This project is an independent portfolio simulation inspired by a pharmaceutical SFE internship case — it does **not** use Dr. Reddy's internal data, policies, or results.
-
+> **Disclaimer & Attribution:**
+> This project uses **100% synthetic data** to simulate pharmaceutical sales territory planning, workload balancing, and resource allocation. All datasets, geographic coordinates, team names, and business scenarios are fictional and intended solely for educational and portfolio purposes. 
 ![Python](https://img.shields.io/badge/Python-3.10+-blue?logo=python&logoColor=white)
 ![DuckDB](https://img.shields.io/badge/SQL-DuckDB-yellow?logo=duckdb)
 ![OR--Tools](https://img.shields.io/badge/Optimization-OR--Tools%20CP--SAT-green)
