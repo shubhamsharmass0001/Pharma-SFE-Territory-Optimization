@@ -27,7 +27,7 @@ flowchart LR
     MET --> API["src/api/main.py (FastAPI)"]
     OPT --> API
     HO --> API
-    MET --> UI["src/app/dashboard.py (Streamlit 6 Tabs)"]
+    MET --> UI["src/app/dashboard.py (Streamlit dashboard)"]
     OPT --> UI
     HO --> UI
 ```
@@ -47,7 +47,7 @@ python3 -m venv .venv
 # 2. One-command pipeline: build data, reconcile sales, export sfe_v1 & Power BI, run scenarios & reports
 .venv/bin/python -m src.sfe.pipeline --seed 42 --solver-time-limit 4.0
 
-# 3. Run acceptance & integration test suite (15 tests)
+# 3. Run acceptance, integration and dashboard tests
 .venv/bin/pytest -v
 
 # 4. Launch FastAPI backend (http://127.0.0.1:8000/docs)
@@ -58,6 +58,19 @@ python3 -m venv .venv
 ```
 
 ---
+
+## Dashboard guide
+
+Use Streamlit 1.52.2 or newer. The dashboard loads its local assets and calls the planning modules directly, so it can run independently of the API. To use a different port, append `--server.port 8502` to the Streamlit command.
+
+- **Dashboard** compares 2024 sales, units and field calls against the same period in 2023. Team totals use the rep’s simulated baseline team. Select a state to filter the territory ranking. The map uses legacy state codes from the synthetic source.
+- **Analytics**, **Performance** and **HCP continuity** show the Q1 2025 plan. Filter by region or team, search for an ID and export matching records.
+- **Scenario builder** compares a staffing or boundary change against the baseline, greedy allocation and CP-SAT. **Comparison** uses fictional coordinates in kilometers. **Handovers** provides the R4 checklist and procedure search.
+- **Data quality** previews and validates CSV/XLSX files without replacing the baseline. **Settings** controls the seed, workload thresholds and solver time. Changing settings clears the current scenario.
+
+Use the top-right menu on small screens. Scenario results and upload previews are session-local.
+
+The bundled assets in `src/app/assets/` include [DM Sans](https://fontsource.org/fonts/dm-sans), [Lucide icons](https://lucide.dev/license) and simplified state outlines derived from [US Atlas](https://github.com/topojson/us-atlas). License files are included alongside them.
 
 ## Example API Requests
 

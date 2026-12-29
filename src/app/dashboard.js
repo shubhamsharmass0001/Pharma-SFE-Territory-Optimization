@@ -1,0 +1,1169 @@
+// The Streamlit component is mounted once per browser session.
+// Filtering, pagination and chart interactions never require a server round trip.
+export default function planner({ parentElement, data: d, setStateValue }) {
+  const root = parentElement.querySelector('#planner');
+  const pages = {
+    Dashboard: 'layout-grid',
+    Analytics: 'chart-column-big',
+    Performance: 'chart-no-axes-combined',
+    'HCP continuity': 'contact-round',
+    'Scenario builder': 'layers',
+    Comparison: 'git-compare-arrows',
+    Handovers: 'clipboard-check',
+    'Data quality': 'database',
+    Settings: 'settings',
+  };
+  const teams = ['PAIN-1', 'OTC-1', 'OTC GEN'];
+  const colors = ['#8050ed', '#db6905', '#f1c249', '#30aeae'];
+  const icons = ['pill', 'heart-pulse', 'cross', 'activity'];
+  const months = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
+  const periods = {
+    'Jan – Dec 2024': [1, 12],
+    'Jul – Dec 2024': [7, 12],
+    'Jan – Jun 2024': [1, 6],
+    'Q1 2024': [1, 3],
+    'Q2 2024': [4, 6],
+    'Q3 2024': [7, 9],
+    'Q4 2024': [10, 12],
+  };
+  const blank = {
+    region: 'All regions',
+    team: 'All teams',
+    view: 'Representatives',
+    tier: 'All',
+    segment: 'All',
+    term: '',
+    offset: 0,
+    sort: '',
+    desc: false,
+    zoom: 1,
+    state: '',
+  };
+  const s = (parentElement.plannerState ??= {
+    ...blank,
+    page: 'Dashboard',
+    period: Object.keys(periods)[0],
+    interval: 'Monthly',
+    measure: 'revenue',
+    template: 'PAIN1_ATTRITION',
+    dark: false,
+  });
+  const k = d.kpis,
+    run = d.run,
+    cfg = d.config,
+    result = d.reply;
+  const names = { revenue: 'Sales', units: 'Units', calls: 'Calls' };
+  const esc = (v) =>
+    String(v ?? '')
+      .replaceAll('&', '&amp;')
+      .replaceAll('<', '&lt;')
+      .replaceAll('>', '&gt;')
+      .replaceAll('"', '&quot;')
+      .replaceAll("'", '&#39;');
+  const icon = (id, w = 19) =>
+    `<svg aria-hidden="true" width="${w}" height="${w}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${d.icons[id]}</svg>`;
+  const num = (n, digits = 0) =>
+    n == null
+      ? '—'
+      : Number(n).toLocaleString('en-US', {
+          maximumFractionDigits: digits,
+          minimumFractionDigits: digits,
+        });
+  const usd = (n) => '$' + num(n),
+    pct = (v, total) => num(total ? (v / total) * 100 : 0, 1) + '%';
+  const sum = (rows, key) => rows.reduce((a, r) => a + Number(r[key] || 0), 0);
+  const unique = (rows, key) => [...new Set(rows.map((r) => r[key]))].sort();
+  const money = (n) => (n >= 1e6 ? '$' + num(n / 1e6, 2) + 'M' : usd(n));
+  const dot = (i, c = colors) => `<i class="dot" style="background:${c[i]}"></i>`;
+  const legend = (items, c = colors) =>
+    `<div class="legend">${items.map((x, i) => `<span>${dot(i, c)}${esc(x)}</span>`).join('')}</div>`;
+  const teamIcon = (i) =>
+    `<span class="team-icon" style="color:${colors[i]}">${icon(icons[i], 17)}</span>`;
+  const btn = (act, label, ic = '', cl = '', val = '') =>
+    `<button type="button" class="${cl}" data-do="${act}" data-val="${esc(val)}">${ic ? icon(ic, 17) : ''}${esc(label)}</button>`;
+  const round = (act, ic, title, cl = '', val = '') =>
+    `<button type="button" class="round ${cl}" data-do="${act}" data-val="${esc(val)}" aria-label="${esc(title)}" title="${esc(title)}">${icon(ic, 18)}</button>`;
+  const select = (name, options, value, title, ic = '') =>
+    `<span class="select ${ic ? 'with-icon' : ''}">${ic ? icon(ic, 16) : ''}<select aria-label="${esc(title)}" name="${name}">${options
+      .map((op) => {
+        let [v, t] = Array.isArray(op) ? op : [op, op];
+        return `<option value="${esc(v)}" ${value === v ? 'selected' : ''}>${esc(t)}</option>`;
+      })
+      .join('')}</select>${icon('chevron-down', 16)}</span>`;
+  const field = (label, el) => `<label>${esc(label)}${el}</label>`;
+  const input = (name, value, attrs = '') => `<input name="${name}" value="${esc(value)}" ${attrs}>`;
+  const number = (n, v, min, max, step = 1) =>
+    input(n, v, `type="number" min="${min}" max="${max}" step="${step}" required`);
+  const search = (name = 'term', placeholder = 'Search') =>
+    `<div class="search">${icon('search', 17)}${input(name, name === 'term' ? s.term : '', `type="search" placeholder="${placeholder}" aria-label="${placeholder}" autocomplete="off"`)}</div>`;
+  const head = (title, actions = '') => `<div class="line"><h2>${esc(title)}</h2>${actions}</div>`;
+  const card = (body, cl = '') => `<section class="card ${cl}">${body}</section>`;
+  const tabs = (name, list) =>
+    `<div class="tabs">${list.map((x) => btn('tab', x, '', x === s[name] ? 'active' : '', name + '|' + x)).join('')}</div>`;
+  const info = (t) => `<p class="note">${esc(t)}</p>`;
+  const metrics = (items) =>
+    `<div class="metrics">${items.map(([title, value, ic, detail = '', badge = '']) => card(`<div class="line"><span>${esc(title)}</span>${icon(ic, 22)}</div><div class="value">${esc(value)}${badge}</div>${detail ? `<small>${esc(detail)}</small>` : ''}`, 'metric')).join('')}</div>`;
+  const defaults = { template: s.template, effective: cfg.planning_quarter, preset: 'balanced' };
+  const templates = {
+    PAIN1_ATTRITION: 'PAIN-1 attrition',
+    VERTEX_REDEPLOYMENT: 'Vertex redeployment',
+    TERRITORY_REDISTRIBUTION: 'Territory redistribution',
+    NEW_JOINER: 'New joiners',
+    RESIGNATION: 'Resignation',
+  };
+  const teamLabel = (i) => `<span class="team-label">${teamIcon(i)}${teams[i]}</span>`;
+  let downloads = {},
+    tips = [],
+    timer;
+  function tip(title, rows = []) {
+    const id =
+      tips.push(
+        `<b>${esc(title)}</b>${rows.map(([key, value, i]) => `<div>${i == null ? '' : dot(i)}${esc(key)}<strong>${esc(value)}</strong></div>`).join('')}`,
+      ) - 1;
+    return `data-tip="${id}" tabindex="0" aria-label="${esc([title, ...rows.map((x) => x.slice(0, 2).join(' '))].join(', '))}"`;
+  }
+  function csv(key) {
+    const rows = downloads[key];
+    if (!rows?.length) return notify('No matching rows to export.');
+    const fields = Object.keys(rows[0]);
+    function quote(v) {
+      if (typeof v === 'string' && /^[=+@\-\t\r]/.test(v)) v = "'" + v;
+      return '"' + String(v ?? '').replaceAll('"', '""') + '"';
+    }
+    const text = [fields, ...rows.map((r) => fields.map((f) => r[f]))]
+      .map((row) => row.map(quote).join(','))
+      .join('\r\n');
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob(['\uFEFF', text], { type: 'text/csv;charset=utf-8' }));
+    link.download = key + '.csv';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  }
+  const download = (key, label = 'Export Data') => btn('csv', label, 'download', 'primary', key);
+  function notify(text) {
+    let el = root.querySelector('.toast');
+    el.textContent = text;
+    el.hidden = false;
+    clearTimeout(timer);
+    timer = setTimeout(() => (el.hidden = true), 4200);
+  }
+  function request(action, payload = {}) {
+    if (s.wait) return;
+    s.wait = Date.now();
+    root.querySelector('.busy').hidden = false;
+    root.querySelector('.busy span').textContent =
+      action === 'simulate' ? 'Comparing plans with greedy and CP-SAT solvers…' : 'Updating…';
+    setStateValue('request', { action, ...payload, id: s.wait });
+  }
+  const logo = `<svg width="35" height="35" viewBox="0 0 36 36" aria-hidden="true"><g fill="currentColor">${[0, 90, 180, 270].map((a) => `<path transform="rotate(${a} 18 18)" d="M18 1Q26 9 23.5 12.5L18 17 12.5 12.5Q10 9 18 1"/>`).join('')}</g></svg>`;
+  function sidebar() {
+    return `<aside><button data-do="go" data-val="Dashboard" class="logo">${logo}PharmaSFE</button>
+   <nav>${Object.entries(pages)
+     .map(
+       ([name, ic]) =>
+         `<button data-do="go" data-val="${name}" ${s.page === name ? 'aria-current="page"' : ''}>${icon(ic, 20)}${name}</button>`,
+     )
+     .join('')}</nav>
+   <div class="side-label">Field teams</div>
+   <nav>${teams.map((t, i) => btn('team', t, icons[i], '', t)).join('')}</nav>
+   <div class="aside-end"><div class="promo"><div>${icon('flask-conical', 16)}Synthetic demo</div><small>${d.territories.length} territories · ${k.active_reps} reps<br>${k.eligible_hcps} healthcare providers</small>${btn('go', 'Build scenario', 'plus', '', 'Scenario builder')}</div>
+   ${btn('help', 'Planning guide', 'circle-help', 'plain')}</div></aside>`;
+  }
+  function top() {
+    return `<div class="top"><div class="finder">${search('global', 'Search')}<div class="suggest" hidden></div></div><div class="actions">
+   ${round('theme', s.dark ? 'moon' : 'sun', 'Switch theme')}${round('alerts', 'bell', 'Planning alerts', 'alert')}${round('help', 'circle-help', 'Planning guide')}
+   <span class="separator"></span><button data-do="profile" class="profile"><span class="avatar">${icon('user-round', 22)}</span><span>Territory Planner<small>Synthetic demo</small></span>${icon('chevron-down', 16)}</button></div></div>`;
+  }
+  function toolbar() {
+    const page = s.page;
+    let actions =
+      page === 'Dashboard'
+        ? select('period', Object.keys(periods), s.period, 'Reporting period', 'calendar-days') +
+          download('sales_by_territory')
+        : page === 'Analytics'
+          ? btn('go', 'Planning settings', 'sliders-horizontal', '', 'Settings')
+          : page === 'Scenario builder' && run
+            ? btn('go', 'Last comparison', 'git-compare-arrows', '', 'Comparison')
+            : page === 'Comparison' && run
+              ? btn('go', 'View handovers', 'clipboard-check', 'primary', 'Handovers')
+              : page === 'Data quality'
+                ? btn('export', 'Export sfe_v1', 'download', 'primary')
+                : '';
+    return `<div class="heading">${round(s.page === 'Dashboard' ? 'find' : 'go', s.page === 'Dashboard' ? 'search' : 'arrow-left', s.page === 'Dashboard' ? 'Search' : 'Dashboard', 'mobile', 'Dashboard')}<h1>${page}</h1>${round('menu', 'menu', 'Navigation', 'mobile')}${actions ? `<div class="actions">${actions}</div>` : ''}</div>`;
+  }
+  // Aggregate monthly sales and calls for the selected period.
+  function dashboard() {
+    const [from, to] = periods[s.period];
+    const period = d.history.filter((r) => r.month_num >= from && r.month_num <= to);
+    const current = period.filter((r) => r.year === 2024),
+      prev = period.filter((r) => r.year === 2023);
+    const total = sum(current, 'revenue');
+    const boxes = [
+      ['Total sales', 'revenue', 'banknote'],
+      ['Units sold', 'units', 'pill'],
+      ['Field calls', 'calls', 'phone-call'],
+    ].map(([label, key, ic]) => {
+      let val = sum(current, key),
+        before = sum(prev, key),
+        dif = before ? (val / before - 1) * 100 : null;
+      return [
+        label,
+        key === 'revenue' ? usd(val) : num(val),
+        ic,
+        `vs. ${months[from - 1]} – ${months[to - 1]} 2023`,
+        dif == null
+          ? ''
+          : `<span class="delta ${dif < 0 ? 'down' : ''}">${icon(dif < 0 ? 'arrow-down' : 'arrow-up', 14)}${dif >= 0 ? '+' : ''}${num(dif, 2)}%</span>`,
+      ];
+    });
+    const step = s.interval === 'Monthly' ? 1 : 3;
+    const bars = [];
+    for (let m = from; m <= to; m += step) {
+      let rows = current.filter((r) => r.month_num >= m && r.month_num < m + step);
+      bars.push({
+        label: step === 1 ? months[m - 1] : 'Q' + Math.ceil(m / 3),
+        values: teams.map((t) =>
+          sum(
+            rows.filter((r) => r.team === t),
+            'revenue',
+          ),
+        ),
+      });
+    }
+    const trend = card(
+      head(
+        'Sales performance',
+        select('interval', ['Monthly', 'Quarterly'], s.interval, 'Group sales', 'calendar-days'),
+      ) +
+        `<div class="detail"><div><small>Avg. ${step === 1 ? 'month' : 'quarter'}</small><b>${money(total / bars.length)}</b></div><div><small>Sales per unit</small><b>${usd(total / sum(current, 'units'))}</b></div>${legend(teams)}</div>` +
+        stacked(bars),
+      'trend',
+    );
+    const stats = d.territories
+      .map((t) => {
+        const a = current.filter((r) => r.territory_id === t.territory_id);
+        return {
+          territory: t.territory_id,
+          region: t.region,
+          state: t.legacy_source_state_code,
+          sales: +sum(a, 'revenue').toFixed(2),
+          units: sum(a, 'units'),
+          calls: sum(a, 'calls'),
+          period: s.period,
+        };
+      })
+      .sort((a, b) => b.sales - a.sales);
+    downloads.sales_by_territory = stats;
+    const rows = stats.filter(
+      (r) =>
+        (!s.state || r.state === s.state) &&
+        (s.segment === 'All' || r.region === s.segment) &&
+        matches(r),
+    );
+    let lower = card(
+      head('Top territories', search('term', 'Search')) +
+        select('segment', ['All', ...unique(stats, 'region')], s.segment, 'Region filter') +
+        tabs('segment', ['All', ...unique(stats, 'region')]) +
+        (s.state ? btn('clearState', s.state, 'x', 'tiny') : '') +
+        table(
+          rows,
+          [
+            [
+              'territory',
+              'Territory',
+              (v, r) =>
+                `<span class="team-label"><span class="abbr">${esc(r.state)}</span>${esc(v)}</span>`,
+            ],
+            ['region', 'Region'],
+            ['sales', 'Sales', usd],
+          ],
+          5,
+        ),
+      'ranking',
+    );
+    return (
+      metrics(boxes) +
+      `<div class="pair mainrow">${trend}${share(current)}</div><div class="pair">${lower}${mapCard(stats)}</div>`
+    );
+  }
+  function stacked(bars) {
+    const totals = bars.map((b) => b.values.reduce((a, x) => a + x, 0));
+    const range = Math.max(1, ...totals) * 1.04;
+    const unit = range > 1e6 ? 2e5 : 5e4,
+      tick = Math.ceil(range / 4 / unit) * unit,
+      max = tick * 4;
+    return `<div class="plot">${[0, 1, 2, 3, 4].map((i) => `<div class="gridline" style="bottom:${i * 25}%"><small>${i === 0 ? '0' : i * tick >= 1e6 ? num((i * tick) / 1e6, 1) + 'M' : (i * tick) / 1e3 + 'k'}</small></div>`).join('')}
+   <div class="bars">${bars
+     .map(
+       (b, j) =>
+         `<div class="bar" ${tip(
+           b.label + ' 2024',
+           teams.map((t, i) => [t, usd(b.values[i]), i]),
+         )}><div class="stack" style="height:${(totals[j] / max) * 100}%;animation-delay:${j * 22}ms">${b.values.map((v, i) => `<i style="background:${colors[i]};flex:${v}"></i>`).join('')}</div><small>${b.label}</small></div>`,
+     )
+     .join('')}</div></div>`;
+  }
+  function share(current) {
+    const vals = teams.map((t) =>
+        sum(
+          current.filter((r) => r.team === t),
+          s.measure,
+        ),
+      ),
+      total = vals.reduce((sum, v) => sum + v, 0);
+    const shades = ['#7e4cf3', '#d9c7ff', '#b89afa'];
+    return card(
+      head(
+        names[s.measure] + ' by team',
+        round('measure', 'ellipsis-vertical', 'Choose team metric', 'bare'),
+      ) +
+        `<div class="shares">${teams.map((t, i) => `<div><small>${dot(i, shades)}${t}</small><b>${num((vals[i] / total) * 100, 2)}%</b></div>`).join('')}</div>
+   <div class="ribbon">${vals.map((v, i) => `<i style="flex:${v};color:${shades[i]}"></i>`).join('')}</div>
+   <div class="team-rows"><small>Team</small><small>Reps</small><small>${s.measure === 'revenue' ? 'Revenue' : names[s.measure]}</small>
+   ${teams.map((t, i) => `<button class="plain" data-do="team" data-val="${t}">${teamLabel(i)}</button><span>${d.reps.filter((r) => r.team_id === t && r.is_active).length}</span><span>${s.measure === 'revenue' ? usd(vals[i]) : num(vals[i])}</span>`).join('')}</div>`,
+      'team-share',
+    );
+  }
+  function mapCard(stats) {
+    const totals = {};
+    stats.forEach((r) => (totals[r.state] = (totals[r.state] || 0) + r.sales));
+    const shades = [colors[0], colors[1], '#d5c3ff'];
+    const paths = d.states
+      .map(([code, name, path]) => {
+        let v = totals[code],
+          color = !v ? 'var(--faint)' : shades[v >= 400000 ? 0 : v >= 200000 ? 1 : 2];
+        return `<path d="${path}" fill="${color}" ${
+          v
+            ? `data-do="state" data-val="${code}" ${tip(name, [
+                ['Sales', usd(v)],
+                ['Territories', stats.filter((r) => r.state === code).length],
+              ])}`
+            : ''
+        } class="${s.state === code ? 'chosen' : ''}"/>`;
+      })
+      .join('');
+    return card(
+      `<div class="line"><h2>Sales by state <small>(${Object.keys(totals).length})</small></h2>${round('mapHelp', 'circle-help', 'About the state map', 'bare')}</div>
+   <div class="map"><svg viewBox="-60 8 1025 605" style="width:${s.zoom * 100}%" aria-label="Sales by source state">${paths}</svg></div>
+   <div class="line">${legend(['$400k+', '$200k–400k', 'Under $200k'], shades)}<div class="actions">${round('minus', 'minus', 'Zoom out')}${round('plus', 'plus', 'Zoom in')}</div></div>`,
+      'mapcard',
+    );
+  }
+
+  function matches(row) {
+    return Object.values(row).some((v) =>
+      String(v ?? '')
+        .toLowerCase()
+        .includes(s.term.trim().toLowerCase()),
+    );
+  }
+  function table(rows, cols, limit = 10) {
+    let sorted = [...rows];
+    if (s.sort && cols.some((c) => c[0] === s.sort))
+      sorted.sort((a, b) => {
+        const x = a[s.sort],
+          y = b[s.sort];
+        return (
+          (s.desc ? -1 : 1) *
+          (typeof x === 'number'
+            ? x - y
+            : String(x).localeCompare(String(y), undefined, { numeric: true }))
+        );
+      });
+    const start = Math.min(s.offset, Math.max(0, Math.floor((rows.length - 1) / limit) * limit));
+    return `<div class="scroll"><table><thead><tr>${cols.map(([key, label]) => `<th><button class="plain" data-do="sort" data-val="${esc(key)}">${esc(label)}${s.sort === key ? icon(s.desc ? 'arrow-down' : 'arrow-up', 13) : ''}</button></th>`).join('')}</tr></thead>
+   <tbody>${sorted
+     .slice(start, start + limit)
+     .map(
+       (r) =>
+         `<tr>${cols.map(([key, , fn]) => `<td>${r[key] == null ? '—' : fn ? fn(r[key], r) : esc(r[key])}</td>`).join('')}</tr>`,
+     )
+     .join('')}</tbody></table></div>
+   ${
+     rows.length === 0
+       ? info('No matching records. Try a different search or filter.')
+       : rows.length <= limit
+         ? ''
+         : `<div class="paging">${start + 1}–${Math.min(start + limit, rows.length)} of ${rows.length}
+   <button aria-label="Previous page" data-do="offset" data-val="${start - limit}" ${start === 0 ? 'disabled' : ''}>${icon('chevron-left', 15)}</button><button aria-label="Next page" data-do="offset" data-val="${start + limit}" ${start + limit >= rows.length ? 'disabled' : ''}>${icon('chevron-right', 15)}</button></div>`
+   }`;
+  }
+  const short = (v) => num(v, 1),
+    rate = (v) => num(v * 100, 1) + '%',
+    cv = (v) => num(v, 3);
+  const repCols = [
+    ['rep_id', 'Rep'],
+    ['team_id', 'Team'],
+    ['territory_id', 'Territory'],
+    ['assigned_hcps', 'HCPs'],
+    ['planned_workload_hours', 'Workload (h)', short],
+    ['available_field_hours', 'Capacity (h)', short],
+    ['utilization', 'Utilization', rate],
+    ['load_status', 'Status'],
+    ['potential_index', 'Potential index', short],
+    ['workload_index', 'Workload index', short],
+  ];
+  const terrCols = [
+    ['territory_id', 'Territory'],
+    ['region', 'Region'],
+    ['active_reps', 'Reps'],
+    ['hcp_count', 'HCPs'],
+    ['r4_hcp_count', 'R4'],
+    ['rep_planned_workload_hours', 'Workload (h)', short],
+    ['capacity_hours', 'Capacity (h)', short],
+    ['utilization', 'Utilization', rate],
+    ['observed_sales_2024_usd', '2024 sales', usd],
+  ];
+  function progress(label, v, max, caption, ic = '') {
+    return `<div class="progress">${ic}<div><div class="line"><span>${esc(label)}</span><span>${esc(caption)}</span></div><div class="track"><i style="width:${max ? (v / max) * 100 : 0}%"></i></div></div></div>`;
+  }
+  function gauge(values) {
+    const total = values.reduce((a, v) => a + v, 0);
+    let offset = 0;
+    const paths = values
+      .map((v, i) => {
+        const size = total ? (100 * v) / total : 0,
+          start = offset;
+        offset += size;
+        return size > 0
+          ? `<path d="M10 90 A80 80 0 0 1 170 90" fill="none" stroke="${colors[i]}" stroke-width="12" stroke-linecap="round" pathLength="100" stroke-dasharray="${Math.max(0.01, size - 6)} 110" stroke-dashoffset="-${start + 3}"/>`
+          : '';
+      })
+      .join('');
+    return card(
+      head('Team mix', icon('users', 22)) +
+        `<div class="gauge"><div><svg viewBox="0 0 180 100">${paths}</svg><div><small>Reps</small><b>${total}</b></div></div><div>${teams.map((t, i) => `<div>${dot(i)}<strong>${pct(values[i], total)}</strong> ${t}</div>`).join('')}</div></div>`,
+    );
+  }
+  function summary(text) {
+    return `<details><summary>Planning summary</summary>${text
+      .split('\n')
+      .map((t) => `<p>${esc(t.replaceAll('*', '').replace(/^- /, ''))}</p>`)
+      .join('')}</details>`;
+  }
+  function analytics() {
+    const isTerr = s.view === 'Territories';
+    const reps = d.reps.filter((r) => s.region === 'All regions' || r.region === s.region);
+    const rows = (isTerr ? d.territories : reps).filter(
+      (r) =>
+        (s.region === 'All regions' || r.region === s.region) &&
+        (isTerr || s.team === 'All teams' || s.team === r.team_id),
+    );
+    const selected = rows.filter(matches);
+    const key = isTerr ? 'baseline_territory_metrics' : 'baseline_rep_metrics';
+    downloads[key] = selected;
+    let hours = sum(rows, isTerr ? 'rep_planned_workload_hours' : 'planned_workload_hours');
+    let filters =
+      field('View', select('view', ['Representatives', 'Territories'], s.view, 'View')) +
+      field(
+        'Region',
+        select('region', ['All regions', ...unique(d.territories, 'region')], s.region, 'Region'),
+      ) +
+      (isTerr
+        ? ''
+        : field('Field team', select('team', ['All teams', ...teams], s.team, 'Field team'))) +
+      btn('reset', 'Reset', '', 'outline');
+    let mix = teams.map((t) => reps.filter((r) => r.team_id === t));
+    return (
+      `<div class="analytics">${card(head('Workload', icon('clock-3', 21)) + `<div class="amount"><div><small>Planned hours</small><b>${short(hours)}</b></div><div><small>Service</small>${short(sum(rows, isTerr ? 'service_hours' : 'service_hours_qtr'))} h<small>Est. travel</small>${short(sum(rows, isTerr ? 'estimated_travel_hours' : 'estimated_travel_hours_qtr'))} h</div></div>`)}
+    ${gauge(mix.map((g) => g.length))}${card(
+      head('Team utilization', icon('activity', 21)) +
+        mix
+          .map((g, i) => {
+            let a = sum(g, 'planned_workload_hours'),
+              b = sum(g, 'available_field_hours');
+            return progress(teams[i], a, b, pct(a, b), teamIcon(i));
+          })
+          .join(''),
+    )}</div>` +
+      card(filters, 'filters') +
+      card(
+        head(
+          'Baseline by ' + (isTerr ? 'territory' : 'rep'),
+          `<div class="actions">${search()}${download(key)}</div>`,
+        ) +
+          info(
+            'Q1 2025 · Team mix and utilization reflect the selected region. Workload follows the table filters.',
+          ) +
+          table(selected, isTerr ? terrCols : repCols),
+        'data',
+      ) +
+      summary(d.summary)
+    );
+  }
+  function points(rows, x, y, xmax, ymax, title) {
+    const pos = (v, max) => Math.max(0, Math.min(100, (100 * v) / max));
+    const list = rows.filter((r) => r[x] != null && r[y] != null);
+    const axis = x === 'workload_index';
+    return card(
+      head(title) +
+        `<div class="scatter">${axis ? `<i style="left:${pos(100, xmax)}%"></i><i style="bottom:${pos(100, ymax)}%"></i>` : ''}
+   ${list
+     .map(
+       (r) =>
+         `<span style="left:${pos(r[x], xmax)}%;bottom:${pos(r[y], ymax)}%;background:${colors[[...teams, 'Vertex'].indexOf(r.team_id)] || '#888'}" ${tip(
+           (r.hcp_id || r.rep_id) + ' · ' + r.team_id,
+           axis
+             ? [
+                 ['Workload index', short(r[x])],
+                 ['Potential index', short(r[y])],
+                 ['Utilization', rate(r.utilization)],
+                 ['Status', r.load_status],
+               ]
+             : [
+                 ['Owner', r.rep_id || 'Baseline'],
+                 ['Tier', r.r_tier],
+                 ['Position', short(r[x]) + ', ' + short(r[y])],
+               ],
+         )}></span>`,
+     )
+     .join('')}
+   <small>${axis ? 'Potential index' : 'Y (km)'} ↑ ${ymax}</small><small>0</small><small>${axis ? 'Workload index' : 'X (km)'} → ${xmax}</small></div>` +
+        legend([...teams, ...(rows.some((r) => r.team_id === 'Vertex') ? ['Vertex'] : [])]),
+    );
+  }
+  function performance() {
+    const rows = d.reps.filter((r) => s.team === 'All teams' || r.team_id === s.team);
+    const bins = Array.from(
+      { length: Math.max(6, 1 + Math.floor(Math.max(...rows.map((r) => r.utilization || 0)) * 20)) },
+      (_, j) => rows.filter((r) => r.utilization != null && Math.floor(r.utilization * 20) === j),
+    );
+    const max = Math.max(1, ...bins.map((b) => b.length));
+    return (
+      metrics([
+        ['Active reps', k.active_reps, 'users', k.zero_capacity_reps + ' with no capacity'],
+        [
+          'Workload CV',
+          cv(k.workload_cv),
+          'activity',
+          'P90–P10 gap of ' + short(k.workload_p90_p10_gap) + ' hours',
+        ],
+        [
+          'Underloaded reps',
+          k.underloaded_reps,
+          'chart-column-big',
+          k.overloaded_reps + ' overloaded reps',
+        ],
+      ]) +
+      head('Team performance', select('team', ['All teams', ...teams], s.team, 'Field team')) +
+      `<div class="pair">${points(rows, 'workload_index', 'potential_index', Math.ceil(Math.max(110, ...rows.map((r) => r.workload_index)) / 50) * 50, Math.ceil(Math.max(110, ...rows.map((r) => r.potential_index)) / 50) * 50, 'Workload vs. potential')}
+   ${card(
+     head('Rep utilization') +
+       `<div class="hist">${bins
+         .map(
+           (b, j) =>
+             `<div ${tip(
+               'Utilization ' + j * 5 + '–' + (j + 1) * 5 + '%',
+               teams.map((t, i) => [t, b.filter((r) => r.team_id === t).length, i]),
+             )}><b>${b.length}</b><div class="stack" style="height:${(b.length / max) * 78}%">${teams.map((t, i) => `<i style="flex:${b.filter((r) => r.team_id === t).length};background:${colors[i]}"></i>`).join('')}</div><small>${j * 5}%</small></div>`,
+         )
+         .join('')}</div>` +
+       legend(teams),
+   )}</div>` +
+      info(
+        `Q1 2025 · Dashed lines show a peer index of 100. Utilization is planned hours divided by available hours. Current thresholds are ${rate(cfg.underload_utilization_threshold)} and ${rate(cfg.overload_utilization_threshold)}.`,
+      ) +
+      repTable(rows)
+    );
+  }
+  function repTable(rows) {
+    downloads.representatives = rows.filter(matches);
+    return card(
+      head('Representatives', `<div class="actions">${search()}${download('representatives')}</div>`) +
+        table(downloads.representatives, repCols),
+      'data',
+    );
+  }
+  function continuity() {
+    const tiers = ['R4', 'R3', 'R2', 'R1'];
+    const rows = d.hcps.filter((r) => (s.tier === 'All' || r.r_tier === s.tier) && matches(r));
+    const groups = tiers.map((t) => d.hcps.filter((r) => r.r_tier === t));
+    const total = sum(d.hcps, 'planned_service_hours_qtr');
+    downloads.providers = rows;
+    return (
+      metrics([
+        [
+          'HCP coverage',
+          short(k.hcp_coverage_pct) + '%',
+          'users',
+          k.assigned_hcps + ' assigned providers',
+        ],
+        ['R4 providers', groups[0].length, 'target', 'Highest opportunity tier'],
+        [
+          'Locked providers',
+          d.hcps.filter((r) => r.is_locked).length,
+          'lock-keyhole',
+          'Protected during optimization',
+        ],
+      ]) +
+      card(
+        head('Service hours by tier') +
+          groups
+            .map((g, i) =>
+              progress(
+                tiers[i] +
+                  ' · ' +
+                  g.length +
+                  ' HCPs · ' +
+                  sum(g, 'planned_visits_qtr') +
+                  ' visits · ' +
+                  sum(g, 'is_locked') +
+                  ' locked',
+                sum(g, 'planned_service_hours_qtr'),
+                total,
+                short(sum(g, 'planned_service_hours_qtr')) + ' h',
+              ),
+            )
+            .join('') +
+          info(
+            'Tiers stay fixed across scenarios. R4 contains the top 20% by opportunity score, followed by R3 (30%), R2 (30%) and R1 (20%). R4 disruption counts an owner change or loss of coverage even if the original owner returns.',
+          ),
+      ) +
+      card(
+        head('Healthcare providers', `<div class="actions">${search()}${download('providers')}</div>`) +
+          tabs('tier', ['All', ...tiers]) +
+          table(rows, [
+            ['hcp_id', 'HCP'],
+            ['specialty', 'Specialty'],
+            ['team_id', 'Team'],
+            ['territory_id', 'Territory'],
+            ['r_tier', 'Tier'],
+            ['opportunity_score', 'Opportunity', short],
+            ['planned_visits_qtr', 'Visits'],
+            ['planned_service_hours_qtr', 'Hours', short],
+            ['is_locked', 'Locked', (v) => (v ? 'Yes' : 'No')],
+          ]),
+        'data',
+      )
+    );
+  }
+
+  function builder() {
+    const form = { ...defaults, ...s.draft, template: s.template };
+    const descriptions = {
+      PAIN1_ATTRITION:
+        'Remove the three PAIN-1 reps with the most assigned providers and redistribute their accounts.',
+      VERTEX_REDEPLOYMENT:
+        'Move selected numbers of reps and eligible providers from both OTC teams to Vertex.',
+      NEW_JOINER: 'Add reps to the selected team with reduced capacity while they ramp up.',
+      RESIGNATION: 'Vacate the selected reps and find new owners for their providers.',
+      TERRITORY_REDISTRIBUTION:
+        'Move six providers from the largest territory by HCP count to its nearest neighbor.',
+    };
+    let extra = '';
+    if (s.template === 'NEW_JOINER')
+      extra =
+        field('Team', select('team', teams, form.team, 'Team')) +
+        field('New joiners', number('count', form.count ?? 2, 1, 10)) +
+        field('Initial ramp factor', number('ramp', form.ramp ?? 0.5, 0.1, 1, 0.05));
+    if (s.template === 'VERTEX_REDEPLOYMENT')
+      extra = ['OTC-1', 'OTC GEN']
+        .map(
+          (name, i) =>
+            field('Reps from ' + name, number('rep' + (i + 1), form['rep' + (i + 1)] ?? 4, 1, 10)) +
+            field('HCPs from ' + name, number('hcp' + (i + 1), form['hcp' + (i + 1)] ?? 25, 5, 60)),
+        )
+        .join('');
+    if (s.template === 'RESIGNATION')
+      extra = `<fieldset><legend>Reps leaving the team</legend>${[...d.reps]
+        .sort((a, b) => a.rep_id.localeCompare(b.rep_id))
+        .map(
+          (r) =>
+            `<label><input type="checkbox" name="reps" value="${esc(r.rep_id)}" ${(form.reps || ['R001', 'R002']).includes(r.rep_id) ? 'checked' : ''}>${esc(r.rep_id + ' · ' + r.team_id)}</label>`,
+        )
+        .join('')}</fieldset>`;
+    return (
+      card(
+        head('Staffing and territory changes', icon('layers', 22)) +
+          `<form id="simulate">
+   <div class="fields">${field('Scenario', select('template', Object.entries(templates), s.template, 'Scenario'))}${field('Effective date', input('effective', form.effective, 'type="date" min="2024-01-01" required'))}</div>
+   ${info(descriptions[s.template])}${extra ? `<div class="fields">${extra}</div>` : ''}
+   <div class="fields">${field(
+     'Optimization priority',
+     select(
+       'preset',
+       [
+         ['balanced', 'Balanced'],
+         ['low_disruption', 'Low disruption'],
+         ['workload_first', 'Workload first'],
+       ],
+       form.preset,
+       'Priority',
+     ),
+   )}
+   <label class="check"><input type="checkbox" name="fallback" ${form.fallback ? 'checked' : ''}>Allow minimum unserved demand if full coverage is infeasible</label></div>
+   <div class="line"><small>Greedy and OR-Tools CP-SAT · ${cfg.solver_time_limit_seconds}s per team · ${rate(cfg.max_utilization_limit)} utilization limit</small><button class="primary">${icon('play', 16)}Run scenario</button></div></form>`,
+      ) +
+      card(
+        head('Current baseline') +
+          info(
+            'Changes run on a separate copy of the synthetic dataset. Each new run replaces the last comparison in this session.',
+          ) +
+          summary(d.summary),
+      )
+    );
+  }
+  const runLabel = () =>
+    templates[run.inputs.template] +
+    ' · ' +
+    run.inputs.effective +
+    ' · ' +
+    run.inputs.preset.replaceAll('_', ' ');
+  const jsonBlock = (label, obj) =>
+    `<details><summary>${esc(label)}</summary><pre>${esc(JSON.stringify(obj, null, 2))}</pre></details>`;
+  function empty(message) {
+    return card(
+      `<div class="empty">${icon('layers', 34)}<h2>Run a scenario first</h2>${info(message)}${btn('go', 'Build scenario', 'plus', 'primary', 'Scenario builder')}</div>`,
+    );
+  }
+  function compare() {
+    if (!run) return empty('Compare workload, travel, coverage and R4 disruption across plans.');
+    const scenarios = run.comparison.map((a, i) => ({
+      plan: ['Baseline', 'After change', 'Greedy', 'CP-SAT'][i],
+      ...a,
+      disruption: a.r4_disruption.r4_disruption_rate_pct,
+    }));
+    const cols = [
+      ['plan', 'Plan'],
+      ['active_reps', 'Active reps'],
+      ['workload_cv', 'Workload CV', cv],
+      ['workload_p90_p10_gap', 'P90–P10 (h)', short],
+      ['overloaded_reps', 'Overloaded'],
+      ['underloaded_reps', 'Underloaded'],
+      ['unassigned_hcps', 'Unassigned'],
+      ['total_estimated_travel_hours', 'Travel (h)', short],
+      ['disruption', 'R4 disruption', (v) => short(v) + '%'],
+    ];
+    downloads.comparison = scenarios.map((r) =>
+      Object.fromEntries(cols.map(([key, label]) => [label, r[key]])),
+    );
+    const owners = new Map(run.owners.map((a) => [a.hcp_id, a]));
+    const after = d.hcps.map((r) => ({ ...r, ...owners.get(r.hcp_id) }));
+    const ranges = ['x_km', 'y_km'].map(
+      (c) => Math.ceil(Math.max(...d.hcps.map((r) => r[c])) / 50) * 50,
+    );
+    return (
+      card(
+        head(templates[run.inputs.template], download('comparison')) +
+          info(runLabel() + ' · Solver status ' + run.report.overall_status) +
+          table(scenarios, cols),
+        'data',
+      ) +
+      summary(run.summary) +
+      `<div class="pair">${points(d.hcps, 'x_km', 'y_km', ...ranges, 'Baseline grid') + points(after, 'x_km', 'y_km', ...ranges, 'CP-SAT grid')}</div>` +
+      info(
+        'Fictional coordinates in kilometers. Colors indicate the assigned team. Hover over a point for details.',
+      ) +
+      jsonBlock('Independent verification', run.report.independent_verification) +
+      jsonBlock('Scenario details and reconciliation', run.info) +
+      jsonBlock('CP-SAT solver report', run.report) +
+      jsonBlock('Greedy solver report', run.greedyReport)
+    );
+  }
+  function handovers() {
+    const rows = run?.handovers || [];
+    const hits = d.hits ?? d.sop;
+    downloads.handover_checklist = rows;
+    return (
+      (!run
+        ? empty('A scenario generates a checklist for each affected R4 provider.')
+        : metrics([
+            ['Impacted R4 pairs', rows.length, 'users'],
+            [
+              'Absent outgoing reps',
+              new Set(rows.filter((r) => !r.outgoing_available).map((r) => r.previous_owner_id)).size,
+              'user-round',
+            ],
+            ['Overdue', sum(rows, 'overdue_flag'), 'clock-3'],
+          ]) +
+          card(
+            head('R4 checklist', rows.length ? download('handover_checklist') : '') +
+              info(runLabel()) +
+              (rows.length
+                ? table(rows, [
+                    ['hcp_id', 'HCP'],
+                    ['team_id', 'Team'],
+                    ['previous_owner_id', 'Outgoing'],
+                    ['new_owner_id', 'Incoming'],
+                    ['acknowledgment_due_date', 'Acknowledge by'],
+                    ['next_visit_due_date', 'Visit by'],
+                    ['closure_due_date', 'Close by'],
+                    ['handover_status', 'Status'],
+                    ['escalation_level', 'Escalation'],
+                  ])
+                : info('No R4 handovers in this plan.')),
+            'data',
+          )) +
+      card(
+        head('Handover procedure') +
+          `<form id="sop"><div class="line">${input('query', d.query ?? 'absent outgoing rep escalation', 'type="search" aria-label="Search procedures"')}<button class="primary">${icon('search', 16)}Search</button></div></form>` +
+          (hits.length
+            ? hits
+                .map(
+                  (h) =>
+                    `<details><summary>${esc(h.section)}</summary><p>${esc(h.excerpt)}</p><small>${esc(h.citation)}</small></details>`,
+                )
+                .join('')
+            : info('No matching sections. Try “handover” or “escalation”.')),
+      )
+    );
+  }
+  function quality() {
+    let recon = d.reconciliation,
+      p = d.preview;
+    return (
+      metrics([
+        [
+          'Sales reconciliation',
+          recon.reconciled ? 'Passed' : 'Check totals',
+          'shield-check',
+          '2023–2024 sales',
+        ],
+        [
+          'Raw sales',
+          usd(recon.raw_total_usd),
+          'banknote',
+          'Fact sales ' + usd(recon.fact_sales_total_usd),
+        ],
+        ['Overlapping owners', d.overlaps, 'users', 'Baseline primary assignments'],
+      ]) +
+      card(
+        head('Validate a file', icon('file-spreadsheet', 22)) +
+          info(
+            'Preview CSV or XLSX files without changing the baseline. Select the target schema before choosing a file.',
+          ) +
+          `<form id="upload"><div class="fields">${field('Target schema', select('schema', ['territories', 'reps', 'hcps', 'territory_period'], p?.table_type, 'Schema'))}${field('Local file', '<input name="file" type="file" accept=".csv,.xlsx" required>')}</div><button class="primary">${icon('upload', 16)}Preview file</button></form>` +
+          (p
+            ? `<h3>${esc(p.name)} · ${p.rows} rows · ${esc(p.table_type)}</h3>${jsonBlock('Column matches and suggestions', { exact: p.exact_matches, aliases: p.alias_matches, suggestions: p.fuzzy_suggestions, unmapped: p.unmapped_source_cols, missing: p.missing_required })}
+    <form id="validate">${p.fuzzy_suggestions.length ? '<label class="check"><input type="checkbox" name="confirm">Accept the suggested fuzzy matches</label>' : ''}<button class="primary">Validate rows</button></form>${p.summary ? info(`${p.summary.accepted_rows} accepted · ${p.summary.rejected_rows} rejected`) + info([...p.errors, ...p.warnings].join(' ')) + (p.rejected.length ? jsonBlock('Rejected rows', p.rejected) : '') : ''}`
+            : ''),
+      ) +
+      jsonBlock('Table grains', d.grains) +
+      card(
+        head('Data dictionary', search()) +
+          table(d.dictionary.filter(matches), [
+            ['table', 'Table'],
+            ['field', 'Field'],
+            ['provenance', 'Provenance'],
+            ['description', 'Description'],
+          ]),
+        'data',
+      )
+    );
+  }
+  function settings() {
+    return (
+      card(
+        head('Planning controls', icon('sliders-horizontal', 22)) +
+          info(
+            'Saving settings refreshes the baseline and clears the last scenario. Thresholds are ratios, so 1.0 represents 100%.',
+          ) +
+          `<form id="settings"><div class="fields">${[
+            ['Random seed', 'seed', 1, 9999, 1],
+            ['Solver limit per team (seconds)', 'solver_time_limit_seconds', 1, 20, 1],
+            ['Underload threshold', 'underload_utilization_threshold', 0.3, 0.9, 0.05],
+            ['Overload threshold', 'overload_utilization_threshold', 0.8, 1.5, 0.05],
+            ['Maximum utilization', 'max_utilization_limit', 0.9, 1.6, 0.05],
+          ]
+            .map(([label, key, ...range]) => field(label, number(key, cfg[key], ...range)))
+            .join('')}</div><button class="primary">${icon('check', 16)}Save settings</button></form>`,
+      ) +
+      card(
+        head('Dataset') +
+          info(
+            `Synthetic portfolio demo · Q1 2025 planning · ${d.territories.length} territories · ${k.active_reps} reps · ${k.eligible_hcps} providers. All business rules, team assignments and coordinates are illustrative. The 2021–2024 sfe_v1 backtest series is separate from the 2023–2024 sales and call records.`,
+          ) +
+          btn('export', 'Export baseline to sfe_v1', 'download'),
+      )
+    );
+  }
+  function dialog(title, body) {
+    const modal = root.querySelector('dialog');
+    modal.innerHTML = head(title, round('close', 'x', 'Close', 'bare')) + body;
+    if (!modal.open) modal.showModal();
+  }
+  function suggestions(text) {
+    const q = text.trim().toLowerCase();
+    let list = Object.keys(pages)
+      .filter((x) => x.toLowerCase().includes(q))
+      .map((x) => btn('go', x, pages[x], 'plain', x));
+    if (q) {
+      for (let [rows, key, page] of [
+        [d.territories, 'territory_id', 'Analytics'],
+        [d.reps, 'rep_id', 'Performance'],
+        [d.hcps, 'hcp_id', 'HCP continuity'],
+      ]) {
+        list.push(
+          ...rows
+            .filter((r) =>
+              [r[key], r.region, r.specialty, r.team_id].some((v) => v?.toLowerCase().includes(q)),
+            )
+            .slice(0, 4)
+            .map((r) =>
+              btn(
+                'findRow',
+                r[key] + ' · ' + (r.specialty || r.team_id || r.region),
+                pages[page],
+                'plain',
+                page + '|' + r[key],
+              ),
+            ),
+        );
+      }
+    }
+    const container = root.querySelector('dialog[open] .suggest') || root.querySelector('.suggest');
+    container.innerHTML = list.join('') || info('No matches. Search by page, territory, rep or HCP.');
+    container.hidden = false;
+  }
+  function render() {
+    tips = [];
+    downloads = {};
+    const content = {
+      Dashboard: dashboard,
+      Analytics: analytics,
+      Performance: performance,
+      'HCP continuity': continuity,
+      'Scenario builder': builder,
+      Comparison: compare,
+      Handovers: handovers,
+      'Data quality': quality,
+      Settings: settings,
+    };
+    root.className = s.dark ? 'dark' : '';
+    root.innerHTML = `<div class="shell">${sidebar()}<div class="workspace">${top()}<main>${toolbar()}${content[s.page]()}</main></div></div>
+    <div class="tooltip" hidden></div><div role="status" class="toast" hidden></div><dialog></dialog>
+    <div class="busy" role="status" hidden><div><i></i><span>Updating…</span></div></div>`;
+  }
+  const el = (q) => root.querySelector(q);
+  function refresh(scroll = false) {
+    const top = el('main').scrollTop,
+      side = el('aside').scrollTop;
+    render();
+    el('main').scrollTop = scroll ? 0 : top;
+    el('aside').scrollTop = side;
+  }
+  function go(page, extra = {}) {
+    Object.assign(s, blank, { page }, extra);
+    refresh(true);
+  }
+  function formValues(form) {
+    let fd = new FormData(form),
+      fields = Object.fromEntries(fd);
+    if (form.id === 'simulate') {
+      fields.reps = fd.getAll('reps');
+      fields.fallback = fd.has('fallback');
+    }
+    return fields;
+  }
+  root.onsubmit = (e) => {
+    e.preventDefault();
+    const form = e.target,
+      fields = formValues(form);
+    if (form.id === 'upload') {
+      const reader = new FileReader();
+      reader.onload = () =>
+        request('upload', {
+          name: fields.file.name,
+          schema: fields.schema,
+          file: reader.result.split(',')[1],
+        });
+      reader.onerror = () => notify('Unable to read this file.');
+      reader.readAsDataURL(fields.file);
+    } else if (form.id === 'simulate') {
+      s.draft = fields;
+      request('simulate', { inputs: fields });
+    } else request(form.id, form.id === 'validate' ? { confirm: !!fields.confirm } : fields);
+  };
+  root.onchange = (e) => {
+    const { name, value, form } = e.target;
+    if (form && name !== 'template') return;
+    if (!['segment', 'region', 'team', 'view', 'period', 'template', 'interval'].includes(name)) return;
+    if (name === 'segment') s.state = '';
+    if (name === 'template') {
+      const { effective, preset, fallback } = formValues(form);
+      s.draft = { effective, preset, fallback };
+    }
+    s[name] = value;
+    s.offset = 0;
+    if (name === 'view') s.team = 'All teams';
+    refresh();
+  };
+  root.oninput = (e) => {
+    if (e.target.name === 'global') suggestions(e.target.value);
+    if (e.target.name === 'term') {
+      const pos = e.target.selectionStart;
+      s.term = e.target.value;
+      s.offset = 0;
+      refresh();
+      const box = el('[name=term]');
+      box.focus({ preventScroll: true });
+      box.setSelectionRange(pos, pos);
+    }
+  };
+  root.onkeydown = (e) => {
+    if (e.key === 'Escape') {
+      el('.suggest').hidden = true;
+      el('.tooltip').hidden = true;
+    }
+    if (e.key === 'Enter' && e.target.name === 'global') {
+      e.preventDefault();
+      el('.suggest:not([hidden]) button')?.click();
+    }
+    if (e.key === 'Enter' && e.target.matches('path[data-do]'))
+      e.target.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  };
+  root.onclick = (e) => {
+    const target = e.target.closest('[data-do]');
+    if (!e.target.closest('.finder')) el('.suggest').hidden = true;
+    if (e.target.name === 'global') suggestions(e.target.value);
+    if (!target) return;
+    const { do: act, val } = target.dataset;
+    const [key, value] = val.split('|');
+    switch (act) {
+      case 'menu':
+        return dialog(
+          'Navigation',
+          `<nav>${Object.entries(pages)
+            .map(([n, i]) => btn('go', n, i, 'plain', n))
+            .join(
+              '',
+            )}${btn('theme', 'Switch theme', 'sun', 'plain') + btn('help', 'Planning guide', 'circle-help', 'plain')}</nav>`,
+        );
+      case 'go':
+        return go(val);
+      case 'team':
+        return go('Analytics', { team: val });
+      case 'close':
+        return el('dialog').close();
+      case 'find':
+        dialog('Search', search('global') + '<div class="suggest"></div>');
+        el('dialog input').focus();
+        return suggestions('');
+      case 'findRow':
+        return go(key, { term: value, view: key === 'Analytics' ? 'Territories' : 'Representatives' });
+      case 'reset':
+        return go(s.page);
+      case 'state':
+        s.state = s.state === val ? '' : val;
+        s.segment = 'All';
+        s.term = '';
+        s.offset = 0;
+        break;
+      case 'clearState':
+        s.state = '';
+        s.offset = 0;
+        break;
+      case 'plus':
+        s.zoom = Math.min(3, s.zoom + 0.5);
+        break;
+      case 'minus':
+        s.zoom = Math.max(1, s.zoom - 0.5);
+        break;
+      case 'theme':
+        s.dark = !s.dark;
+        root.classList.toggle('dark', s.dark);
+        if (el('dialog').open) el('dialog').close();
+        if (el('.top [data-do=theme]'))
+          el('.top [data-do=theme]').innerHTML = icon(s.dark ? 'moon' : 'sun');
+        return;
+      case 'tab':
+        s[key] = value;
+        s.state = '';
+        s.offset = 0;
+        break;
+      case 'sort':
+        s.desc = s.sort === val ? !s.desc : false;
+        s.sort = val;
+        s.offset = 0;
+        break;
+      case 'offset':
+        s.offset = Number(val);
+        break;
+      case 'csv':
+        return csv(val);
+      case 'export':
+        return request('export');
+      case 'measure':
+        return dialog(
+          'Team metric',
+          Object.entries(names)
+            .map(([id, n]) => btn('choose', n, s.measure === id ? 'check' : 'chart-pie', 'plain', id))
+            .join(''),
+        );
+      case 'choose':
+        s.measure = val;
+        break;
+      case 'mapHelp':
+        return dialog(
+          'Sales by state',
+          info(
+            'Synthetic sales by legacy source state. Unshaded states have no activity. Select a colored state to filter the territory table. The optimizer uses separate fictional coordinates.',
+          ),
+        );
+      case 'alerts':
+        return dialog(
+          'Planning alerts',
+          info(
+            `${k.underloaded_reps} reps below ${rate(cfg.underload_utilization_threshold)} utilization · ${k.overloaded_reps} overloaded · ${k.unassigned_hcps} unassigned providers.`,
+          ) + btn('go', 'Review performance', 'activity', 'primary', 'Performance'),
+        );
+      case 'profile':
+        return dialog(
+          'Territory Planner',
+          info(`Synthetic demo · Q1 2025 · Seed ${cfg.seed}`) +
+            btn('go', 'Planning settings', 'settings', 'plain', 'Settings') +
+            btn('go', 'Data quality', 'database', 'plain', 'Data quality'),
+        );
+      case 'help':
+        return dialog(
+          'Planning guide',
+          info(
+            'Dashboard compares 2024 sales and calls with the same months in 2023. Field teams reflect the baseline assignment of each rep.',
+          ) +
+            info(
+              'Analytics and Performance show Q1 2025 capacity. HCP continuity tracks healthcare providers by opportunity tier.',
+            ) +
+            info(
+              'Run a scenario to compare plans and review the R4 handover checklist. Results stay in this browser session. All data is synthetic.',
+            ) +
+            btn('go', 'Build scenario', 'layers', 'primary', 'Scenario builder'),
+        );
+      default:
+        return;
+    }
+    refresh();
+  };
+  function showTip(target, x, y) {
+    const box = el('.tooltip');
+    if (!target) {
+      box.hidden = true;
+      return;
+    }
+    box.innerHTML = tips[target.dataset.tip];
+    box.hidden = false;
+    box.style.left = Math.max(6, Math.min(x + 14, innerWidth - box.offsetWidth - 10)) + 'px';
+    box.style.top = Math.max(6, Math.min(y + 12, innerHeight - box.offsetHeight - 10)) + 'px';
+  }
+  root.onpointermove = (e) => showTip(e.target.closest('[data-tip]'), e.clientX, e.clientY);
+  root.onpointerleave = () => showTip();
+  root.onfocusin = (e) => {
+    const t = e.target.closest('[data-tip]');
+    if (t) {
+      const r = t.getBoundingClientRect();
+      showTip(t, r.left, r.top);
+    } else showTip();
+  };
+  root.onfocusout = () => showTip();
+  root.onwheel = () => showTip();
+  const response = result && result.id !== s.lastReply;
+  if (response) {
+    s.lastReply = result.id;
+    s.wait = 0;
+    if (!result.error && result.action === 'simulate') Object.assign(s, blank, { page: 'Comparison' });
+    else if (result.action === 'settings') s.page = 'Settings';
+    else if (['upload', 'validate'].includes(result.action)) s.page = 'Data quality';
+    else if (result.action === 'sop') s.page = 'Handovers';
+  }
+  render();
+  if (response && (result.error || result.message)) notify(result.error || result.message);
+}
