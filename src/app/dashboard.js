@@ -1,12 +1,14 @@
 // The Streamlit component is mounted once per browser session.
-// Filtering, pagination and chart interactions never require a server round trip.
+// Charts and pagination are local. New target cohorts and simulations run in Python.
 export default function planner({ parentElement, data: d, setStateValue }) {
   const root = parentElement.querySelector('#planner');
   const company = 'Dr. Reddy’s';
+  const targets = 'Targets & fairness';
   const { quarters, markets } = d.earnings;
   const pages = {
     Dashboard: 'layout-grid',
     [company]: 'briefcase-medical',
+    [targets]: 'target',
     Analytics: 'chart-column-big',
     Performance: 'chart-no-axes-combined',
     'HCP continuity': 'contact-round',
@@ -44,7 +46,10 @@ export default function planner({ parentElement, data: d, setStateValue }) {
   };
   const s = (parentElement.plannerState ??= {
     ...blank,
-    page: d.open_earnings ? company : 'Dashboard',
+    page: d.open_earnings ? company : d.open_targets ? targets : 'Dashboard',
+    targetView: 'Diagnostics',
+    method: 'Current',
+    quarter: 'Q4 2024',
     fiscal: quarters.at(-1).fiscal,
     series: 'global_generics',
     period: Object.keys(periods)[0],
@@ -96,7 +101,8 @@ export default function planner({ parentElement, data: d, setStateValue }) {
       })
       .join('')}</select>${icon('chevron-down', 16)}</span>`;
   const field = (label, el) => `<label>${esc(label)}${el}</label>`;
-  const input = (name, value, attrs = '') => `<input name="${name}" value="${esc(value)}" ${attrs}>`;
+  const input = (name, value, attrs = '') =>
+    `<input name="${name}" value="${esc(value)}" ${attrs}>`;
   const number = (n, v, min, max, step = 1) =>
     input(n, v, `type="number" min="${min}" max="${max}" step="${step}" required`);
   const search = (name = 'term', placeholder = 'Search') =>
@@ -159,8 +165,13 @@ export default function planner({ parentElement, data: d, setStateValue }) {
     s.wait = Date.now();
     root.querySelector('.busy').hidden = false;
     root.querySelector('.busy span').textContent =
-      action === 'simulate' ? 'Comparing plans with greedy and CP-SAT solvers…' :
-      action === 'load_planning' ? 'Loading territory planning…' : 'Updating…';
+      action === 'simulate'
+        ? 'Comparing plans with greedy and CP-SAT solvers…'
+        : action === 'targets'
+          ? 'Testing four quarters of targets…'
+          : action === 'load_planning'
+            ? 'Loading territory planning…'
+            : 'Updating…';
     setStateValue('request', { action, ...payload, id: s.wait });
   }
   const logo = `<svg width="35" height="35" viewBox="0 0 36 36" aria-hidden="true"><g fill="currentColor">${[0, 90, 180, 270].map((a) => `<path transform="rotate(${a} 18 18)" d="M18 1Q26 9 23.5 12.5L18 17 12.5 12.5Q10 9 18 1"/>`).join('')}</g></svg>`;
@@ -181,7 +192,7 @@ export default function planner({ parentElement, data: d, setStateValue }) {
     if (s.page === company)
       return `<div class="top"><span class="disclosure">${icon('book-open', 18)}Public financial results · FY22–FY26</span>
         <div class="actions">${round('theme', s.dark ? 'moon' : 'sun', 'Switch theme')}
-        ${btn('go', 'Planning demo', 'arrow-right', '', 'Dashboard')}</div></div>`;
+        ${btn('go', 'Target setting', 'target', '', targets)}</div></div>`;
     return `<div class="top"><div class="finder">${search('global', 'Search')}<div class="suggest" hidden></div></div><div class="actions">
    ${round('theme', s.dark ? 'moon' : 'sun', 'Switch theme')}${round('alerts', 'bell', 'Planning alerts', 'alert')}${round('help', 'circle-help', 'Planning guide')}
    <span class="separator"></span><button data-do="profile" class="profile"><span class="avatar">${icon('user-round', 22)}</span><span>Territory Planner<small>Synthetic demo</small></span>${icon('chevron-down', 16)}</button></div></div>`;
@@ -210,6 +221,7 @@ export default function planner({ parentElement, data: d, setStateValue }) {
         select('fiscal', options, s.fiscal, 'Fiscal quarter', 'calendar-days') +
         download('dr_reddys_quarterly_revenue', 'Export CSV');
     }
+    if (page === targets) actions = download('target_analysis', 'Export CSV');
     return `<div class="heading">${round(s.page === 'Dashboard' ? 'find' : 'go', s.page === 'Dashboard' ? 'search' : 'arrow-left', s.page === 'Dashboard' ? 'Search' : 'Dashboard', 'mobile', 'Dashboard')}<h1>${page}</h1>${round('menu', 'menu', 'Navigation', 'mobile')}${actions ? `<div class="actions">${actions}</div>` : ''}</div>`;
   }
   // The public view never reads or changes the simulated assignments.
@@ -221,7 +233,11 @@ export default function planner({ parentElement, data: d, setStateValue }) {
   }
 
   function revenueChart(index) {
-    const options = [['global_generics', 'Global Generics'], ['consolidated', 'Consolidated'], ...markets];
+    const options = [
+      ['global_generics', 'Global Generics'],
+      ['consolidated', 'Consolidated'],
+      ...markets,
+    ];
     const first = Math.max(0, index - 7);
     const bars = quarters.slice(first, index + 1).map((q, i) => ({
       q,
@@ -231,7 +247,10 @@ export default function planner({ parentElement, data: d, setStateValue }) {
     const peak = Math.max(...bars.map(({ now, then }) => Math.max(now, then || 0))) / 10;
     const tick = Math.ceil(peak / 4 / 100) * 100;
     const grid = [0, 1, 2, 3, 4]
-      .map((i) => `<div class="gridline" style="bottom:${i * 25}%"><small>${num(i * tick)}</small></div>`)
+      .map(
+        (i) =>
+          `<div class="gridline" style="bottom:${i * 25}%"><small>${num(i * tick)}</small></div>`,
+      )
       .join('');
     const column = (v, cl) => `<i class="${cl}" style="height:${(100 * v) / (40 * tick)}%"></i>`;
     const plot = bars
@@ -307,7 +326,8 @@ export default function planner({ parentElement, data: d, setStateValue }) {
     if (prior) {
       const diff = (m) => current[m] - prior[m];
       const sorted = markets.slice().sort((a, b) => diff(b) - diff(a));
-      const movement = (m) => `${m} revenue ${diff(m) >= 0 ? 'rose' : 'fell'} by ${crore(Math.abs(diff(m)))}`;
+      const movement = (m) =>
+        `${m} revenue ${diff(m) >= 0 ? 'rose' : 'fell'} by ${crore(Math.abs(diff(m)))}`;
       story =
         diff(sorted[0]) > 0
           ? `${movement(sorted[0])} year over year, the largest gain across the four markets. ${movement(sorted.at(-1))} over the same period.`
@@ -492,6 +512,393 @@ export default function planner({ parentElement, data: d, setStateValue }) {
     );
   }
 
+  function targetWorkspace() {
+    const report = d.target_report;
+    const { options: rules, models, comparison } = report;
+    const sections = [
+      'Diagnostics',
+      'PTP distribution',
+      'Boom–bust',
+      'Fairness',
+      'Simulator',
+      'Model comparison',
+    ];
+    const view = s.targetView;
+    const periods = models[s.method];
+    const q = periods.find((x) => x.period === s.quarter);
+    const { rows, tests, groups, actual, budget } = q;
+    const valid = rows.filter((r) => r.ptp != null);
+    const attained = valid.filter((r) => r.ptp >= 100).length;
+    const percent = (n) => (n == null ? '—' : num(n, 1) + '%');
+    const exact = (n) => '$' + num(n, 2);
+    const average = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
+    const territory = ['territory', 'Territory'];
+    const goal = ['goal', 'Target', exact];
+    const result = ['ptp', 'PTP', percent];
+    const choose = (name, items, val, title) => select(name, items, val, title);
+    const comparing = view === 'Model comparison';
+    const controls = `<div class="target-tools">
+      <div class="target-context">${icon('flask-conical', 16)} <span>Synthetic targets · USD · ${rows.length} of ${report.total} territories on roster</span>${round('csv', 'download', 'Export CSV', 'mobile', 'target_analysis')}</div>
+      <div class="target-selects">
+        ${choose('targetTeam', report.teams, rules.team, 'Target team')}
+        ${choose('brand', report.brands, rules.brand, 'Brand')}
+        ${
+          comparing
+            ? '<b>All methods · Q1–Q4 2024</b>'
+            : choose(
+                'quarter',
+                periods.map((p) => p.period),
+                s.quarter,
+                'Target quarter',
+              ) + choose('method', Object.keys(models), s.method, 'Allocation method')
+        }
+      </div>
+      <div class="target-views">${sections.map((x) => `<button data-do="targetView" data-val="${x}" aria-pressed="${view === x}">${x}</button>`).join('')}</div>
+      ${choose('targetView', sections, view, 'Analysis section')}
+    </div>`;
+    const context = {
+      team: rules.team,
+      brand: rules.brand,
+      growth_pct: rules.growth,
+      floor_pct: rules.floor,
+      cap_pct: rules.cap,
+      history_weight_pct: rules.weight,
+    };
+    downloads.target_analysis = comparing
+      ? comparison.map((r) => ({ ...context, period: '2024', ...r }))
+      : rows.map((r) => ({ ...context, quarter: q.period, method: s.method, ...r }));
+    function bars(items, max, format, threshold = null) {
+      return `<div class="target-bars">${items
+        .map(
+          ([name, n]) => `<div>
+        <span>${esc(name)}</span><div class="target-track"><i style="width:${n == null ? 0 : Math.min(100, (100 * n) / max)}%;background:${threshold != null && n >= threshold ? colors[1] : colors[0]}"></i>
+        ${threshold == null ? '' : `<em style="left:${(100 * threshold) / max}%"></em>`}</div>
+        <b>${n == null ? '—' : format(n)}</b></div>`,
+        )
+        .join('')}</div>`;
+    }
+    const regions = () =>
+      card(
+        head('Average PTP by region') +
+          bars(
+            groups.map((g) => [g.region + ' (' + g.n + ')', g.mean]),
+            Math.max(120, ...groups.map((g) => g.mean)),
+            percent,
+            100,
+          ) +
+          '<small>Line at 100% of target · territory counts in brackets</small>',
+      );
+    const pair = (a, b) => '<div class="pair">' + a + b + '</div>';
+    const methodNote = {
+      Current:
+        'Current simulates the existing approach. Each territory receives its share of sales over the previous four quarters.',
+      'Fair Share': `Fair Share blends ${rules.weight}% historical sales share with ${100 - rules.weight}% market potential share.`,
+      'Fair Share + market share':
+        'Half Fair Share and half untapped opportunity, estimated as potential × (1 − estimated market share).',
+      'Fair Share + KPIs':
+        'Half Fair Share and half an opportunity score based on potential × target doctors × (1 − competition).',
+      'Linear trend':
+        'A straight line fitted to the previous four quarterly sales estimates the next quarter. Negative forecasts are set to zero before allocation.',
+    };
+    const explainer = `<details><summary>How targets are calculated</summary>
+      ${Object.values(methodNote).map(info).join('')}
+      ${info('Each quarter uses the previous four quarters only. The quarterly budget equals average quarterly sales plus the growth assumption. Limits apply to that same average, with bounds rounded outward to cents. Targets are redistributed until the budget balances.')}
+      ${info('The synthetic rep roster defines eligible territories. No transactions in a complete quarter count as zero sales. A territory with no prior sales needs a manual target. Zero targets have no PTP and are excluded from PTP tests.')}
+      ${info('Market share is a proxy. We scale the brand’s demo market share (average for all brands) by sales share divided by potential share, capped at 100%. Each team and brand selection is a separate allocation exercise. No internal company data is used.')}
+    </details>`;
+    function diagnostics() {
+      const high = Math.max(...periods.flatMap((p) => [p.actual, p.budget]), 1);
+      const chart = periods
+        .map(
+          (p) => `<div>
+        <div class="target-columns">${[p.actual, p.budget]
+          .map(
+            (v, i) =>
+              `<i style="height:${(100 * v) / high}%;background:${i ? 'var(--track)' : 'var(--purple)'}" ${tip(p.period, [[i ? 'Target' : 'Sales', exact(v), i]])}></i>`,
+          )
+          .join('')}</div>
+        <b>${p.period.slice(0, 2)}</b><small>${p.budget ? rate(p.actual / p.budget) : '—'}</small></div>`,
+        )
+        .join('');
+      return (
+        metrics([
+          ['Sales', money(actual), 'banknote', q.period],
+          ['Target', money(budget), 'target', rules.growth + '% budget growth'],
+          [
+            'Performance to plan',
+            budget ? rate(actual / budget) : '—',
+            'activity',
+            attained + ' of ' + valid.length + ' at or above target',
+          ],
+        ]) +
+        pair(
+          card(
+            head('2024 sales vs. target') +
+              `<div class="target-legend">${legend(['Sales', 'Target'], [colors[0], 'var(--track)'])}</div>
+        <div class="target-chart">${chart}</div>`,
+          ),
+          regions(),
+        ) +
+        card(
+          head('Target diagnostics') +
+            info(
+              'Performance to plan (PTP) = sales ÷ target × 100. The overall PTP uses totals. Regional bars give each territory equal weight.',
+            ) +
+            table(
+              rows,
+              [
+                territory,
+                ['region', 'Region'],
+                ['base', 'Prior average', exact],
+                ['sales', 'Sales', exact],
+                goal,
+                result,
+              ],
+              8,
+            ),
+        )
+      );
+    }
+    function distribution() {
+      const a = valid.map((r) => r.ptp).sort((x, y) => x - y);
+      const quantile = (p) => {
+        if (!a.length) return null;
+        const pos = p * (a.length - 1),
+          i = Math.floor(pos);
+        return a[i] + (a[Math.ceil(pos)] - a[i]) * (pos - i);
+      };
+      const mean = average(a);
+      const sd = a.length ? Math.sqrt(average(a.map((v) => (v - mean) ** 2))) : null;
+      const bins = [0, 70, 80, 90, 100, 110, 120, 130];
+      const counts = bins.map(
+        (start, i) => a.filter((n) => n >= start && n < (bins[i + 1] ?? Infinity)).length,
+      );
+      const names = ['<70', '70–80', '80–90', '90–100', '100–110', '110–120', '120–130', '130+'];
+      return (
+        metrics([
+          ['Mean PTP', percent(mean), 'activity', 'Equal territory weights'],
+          ['Median PTP', percent(quantile(0.5)), 'target', 'Middle territory'],
+          [
+            'Standard deviation',
+            sd == null ? '—' : short(sd) + ' pp',
+            'chart-column-big',
+            'Percentage points',
+          ],
+        ]) +
+        card(
+          head(
+            'PTP distribution',
+            `<small>${a.length} valid · ${rows.length - a.length} excluded</small>`,
+          ) +
+            `<div class="target-chart histogram">${counts
+              .map(
+                (n, i) => `<div>
+        <div class="target-columns"><i style="height:${(100 * n) / Math.max(...counts, 1)}%;background:${i < 4 ? 'var(--track)' : 'var(--purple)'}"><strong>${n}</strong></i></div>
+        <small>${esc(names[i])}%</small></div>`,
+              )
+              .join('')}</div>` +
+            info(
+              'Each bar counts territories. Ranges include the lower endpoint and exclude the upper endpoint. Dark bars meet or exceed plan.',
+            ),
+        ) +
+        card(
+          head('Middle 50% of territories') +
+            info(
+              `The 25th percentile is ${percent(quantile(0.25))} and the 75th is ${percent(quantile(0.75))}. ${attained} of ${a.length} territories met plan.`,
+            ),
+        )
+      );
+    }
+    function boomBust() {
+      const moves = rows.filter((r) => r.change.includes('→'));
+      const down = moves.filter((r) => r.change.startsWith('Boom')).length;
+      const count = rows.filter((r) => r.prior != null && r.ptp != null).length;
+      const trend = periods
+        .slice(1)
+        .map((p) => [p.period, p.rows.filter((r) => r.change.includes('→')).length]);
+      return (
+        metrics([
+          ['Boom → bust', num(down), 'arrow-down', '≥110% to ≤90%'],
+          ['Bust → boom', num(moves.length - down), 'arrow-up', '≤90% to ≥110%'],
+          ['Comparable pairs', num(count), 'git-compare-arrows', 'Consecutive quarters'],
+        ]) +
+        card(
+          head('Reversals by ending quarter') +
+            bars(trend, Math.max(1, ...trend.map((t) => t[1])), num),
+        ) +
+        card(
+          head('Boom–bust analysis') +
+            info(
+              !count
+                ? 'No comparable prior PTP. Select Q2, Q3 or Q4 for a consecutive-quarter comparison.'
+                : 'Review these swings for changes in demand, supply or target setting. A reversal alone does not explain its cause.',
+            ) +
+            (moves.length
+              ? table(moves, [
+                  territory,
+                  ['region', 'Region'],
+                  ['prior', 'Previous PTP', percent],
+                  result,
+                  ['change', 'Reversal'],
+                ])
+              : count
+                ? info('No reversals at these thresholds.')
+                : ''),
+        )
+      );
+    }
+    function fairness() {
+      const tested = tests.filter((t) => t.r2 != null);
+      const flags = tested.filter((t) => t.r2 >= 0.3);
+      downloads.target_analysis = tests.map((t) => ({
+        ...context,
+        quarter: q.period,
+        method: s.method,
+        ...t,
+      }));
+      return (
+        pair(
+          card(
+            head('Fairness testing', `<small>${flags.length} of ${tested.length} flagged</small>`) +
+              bars(
+                tests.map((t) => [t.factor, t.r2]),
+                1,
+                cv,
+                0.3,
+              ) +
+              '<small>Orange marks R² ≥ 0.30 · indicative review threshold</small>',
+          ),
+          regions(),
+        ) +
+        card(
+          head('What predicts target achievement?') +
+            info(
+              flags.length
+                ? 'Review ' +
+                    flags.map((t) => t.factor.toLowerCase()).join(', ') +
+                    '. Inspect the relationship before adjusting targets.'
+                : 'No available test reaches the review threshold. Weak associations alone cannot establish fairness.',
+            ) +
+            table(tests, [
+              ['factor', 'Factor'],
+              ['n', 'Sample'],
+              ['r', 'Pearson r', cv],
+              ['r2', 'R²', cv],
+              ['slope', 'Slope', (v) => num(v, 6)],
+              ['p', 'p-value', (v) => (v < 0.001 ? '&lt;0.001' : cv(v))],
+            ]) +
+            info(
+              'Separate linear regressions explain PTP using one factor at a time. Prior growth compares the last two quarters with the two before them. Regional R² measures differences between group means. Small groups can inflate it.',
+            ) +
+            info(
+              'Slopes use PTP percentage points per dollar, index point or percentage point. P-values are exploratory and unadjusted. Dashes indicate missing variation, insufficient data or an inapplicable test.',
+            ),
+        )
+      );
+    }
+    function simulator() {
+      const shifted = rows
+        .map((r) => ({ ...r, delta: r.goal - r.current }))
+        .sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta));
+      const moved = sum(
+        shifted.filter((r) => r.delta > 0),
+        'delta',
+      );
+      return (
+        card(
+          head('Target simulator', btn('resetRules', 'Reset', 'rotate-ccw', 'plain')) +
+            info(
+              'Change the allocation method above to try an alternative. All five methods share one budget. Limits are relative to the prior four-quarter average.',
+            ) +
+            `<form id="targetRules">
+        ${field('Budget growth (%)', number('growth', rules.growth, -50, 100))}
+        ${field('Floor (%)', number('floor', rules.floor, -50, 100))}
+        ${field('Cap (%)', number('cap', rules.cap, -50, 100))}
+        ${field('History weight (%)', number('weight', rules.weight, 0, 100))}
+        <button type="submit" class="primary">${icon('play', 16)}Run simulation</button></form>` +
+            info(methodNote[s.method] + ' History weight applies only to Fair Share methods.'),
+        ) +
+        metrics([
+          ['Budget', money(budget), 'banknote', q.period],
+          ['Reallocated', money(moved), 'git-compare-arrows', 'vs. current allocation'],
+          [
+            'At limits',
+            num(rows.filter((r) => ['Floor', 'Cap'].includes(r.bound)).length),
+            'lock-keyhole',
+            'Territories at floor or cap',
+          ],
+        ]) +
+        card(
+          head('Proposed targets') +
+            table(
+              shifted,
+              [
+                territory,
+                ['current', 'Current', exact],
+                goal,
+                ['delta', 'Change', (v) => (v < 0 ? '−' : '+') + exact(Math.abs(v))],
+                ['bound', 'Limit'],
+                result,
+              ],
+              8,
+            ),
+        )
+      );
+    }
+    function compareModels() {
+      const best = comparison[0];
+      return (
+        card(
+          head('Model comparison') +
+            info(
+              'Four rolling back-tests per method. Each quarter uses the previous four quarters to allocate a budget before comparing targets with observed sales.',
+            ) +
+            table(comparison, [
+              ['method', 'Method'],
+              ['wape', 'Error (WAPE)', rate],
+              ['bias', 'Mean peak R²', cv],
+              ['shift', 'Disruption', rate],
+              ['score', 'Score', cv],
+            ]) +
+            info(
+              'Lower is better. WAPE divides total absolute target error by total sales. Disruption divides absolute changes from current targets by total budget. The bias screen averages the highest available R² in each quarter.',
+            ),
+        ) +
+        card(
+          head('Suggested method') +
+            (best.score == null
+              ? info('Insufficient data for ranking.')
+              : `<h3>${esc(best.method)} · ${esc(rules.team)} · ${esc(rules.brand)}</h3>` +
+                info(
+                  `Lowest combined score with ${rate(best.wape)} error, ${cv(best.bias)} mean peak R² and ${rate(best.shift)} disruption. Validate on fresh periods before adoption.`,
+                ) +
+                btn('useMethod', 'Inspect targets', 'arrow-right', 'primary', best.method)) +
+            info(
+              'Illustrative score = 45% error + 40% mean peak R² + 15% disruption. Select another team or brand to compare its results.',
+            ),
+        ) +
+        `<details><summary>Regional comparison</summary>${info('Each region is scored on its part of the same allocation. These exploratory rankings use the five numeric factors and require at least five valid territories per quarter. A dash means there is no reliable ranking.')}${table(
+          report.regional.map((r) => (r.score == null ? { region: r.region, n: r.n } : r)),
+          [
+            ['region', 'Region'],
+            ['n', 'Territories'],
+            ['method', 'Lowest score'],
+            ['wape', 'Error', rate],
+            ['bias', 'Mean peak R²', cv],
+            ['shift', 'Disruption', rate],
+          ],
+        )}</details>`
+      );
+    }
+    return (
+      controls +
+      [diagnostics, distribution, boomBust, fairness, simulator, compareModels][
+        sections.indexOf(view)
+      ]() +
+      explainer
+    );
+  }
+
   function matches(row) {
     return Object.values(row).some((v) =>
       String(v ?? '')
@@ -667,7 +1074,9 @@ export default function planner({ parentElement, data: d, setStateValue }) {
   function performance() {
     const rows = d.reps.filter((r) => s.team === 'All teams' || r.team_id === s.team);
     const bins = Array.from(
-      { length: Math.max(6, 1 + Math.floor(Math.max(...rows.map((r) => r.utilization || 0)) * 20)) },
+      {
+        length: Math.max(6, 1 + Math.floor(Math.max(...rows.map((r) => r.utilization || 0)) * 20)),
+      },
       (_, j) => rows.filter((r) => r.utilization != null && Math.floor(r.utilization * 20) === j),
     );
     const max = Math.max(1, ...bins.map((b) => b.length));
@@ -711,8 +1120,10 @@ export default function planner({ parentElement, data: d, setStateValue }) {
   function repTable(rows) {
     downloads.representatives = rows.filter(matches);
     return card(
-      head('Representatives', `<div class="actions">${search()}${download('representatives')}</div>`) +
-        table(downloads.representatives, repCols),
+      head(
+        'Representatives',
+        `<div class="actions">${search()}${download('representatives')}</div>`,
+      ) + table(downloads.representatives, repCols),
       'data',
     );
   }
@@ -762,7 +1173,10 @@ export default function planner({ parentElement, data: d, setStateValue }) {
           ),
       ) +
       card(
-        head('Healthcare providers', `<div class="actions">${search()}${download('providers')}</div>`) +
+        head(
+          'Healthcare providers',
+          `<div class="actions">${search()}${download('providers')}</div>`,
+        ) +
           tabs('tier', ['All', ...tiers]) +
           table(rows, [
             ['hcp_id', 'HCP'],
@@ -788,7 +1202,8 @@ export default function planner({ parentElement, data: d, setStateValue }) {
       VERTEX_REDEPLOYMENT:
         'Move selected numbers of reps and eligible providers from both OTC teams to Vertex.',
       NEW_JOINER: 'Add reps to the selected team with reduced capacity while they ramp up.',
-      TEMPORARY_VACANCY: 'Cover the selected reps until their return date, when their original assignments resume.',
+      TEMPORARY_VACANCY:
+        'Cover the selected reps until their return date, when their original assignments resume.',
       REDUCED_HEADCOUNT: 'Remove the selected positions and redistribute their accounts.',
       RESIGNATION: 'Vacate the selected reps and find new owners for their providers.',
       TERRITORY_REDISTRIBUTION:
@@ -817,7 +1232,9 @@ export default function planner({ parentElement, data: d, setStateValue }) {
         )
         .join('')}</fieldset>`;
     if (s.template === 'TEMPORARY_VACANCY')
-      extra = field('Return date', input('end_date', form.end_date || '', 'type="date" required')) + extra;
+      extra =
+        field('Return date', input('end_date', form.end_date || '', 'type="date" required')) +
+        extra;
     return (
       card(
         head('Staffing and territory changes', icon('layers', 22)) +
@@ -865,10 +1282,16 @@ export default function planner({ parentElement, data: d, setStateValue }) {
   function compare() {
     if (!run) return empty('Compare workload, travel, coverage and R4 disruption across plans.');
     if (!run.verified)
-      return card(head('Plan withheld') + info('No handovers were released. Check the solver details and revise the scenario.') +
-        jsonBlock('Verification', run.report.independent_verification) + jsonBlock('Solver report', run.report));
+      return card(
+        head('Plan withheld') +
+          info('No handovers were released. Check the solver details and revise the scenario.') +
+          jsonBlock('Verification', run.report.independent_verification) +
+          jsonBlock('Solver report', run.report),
+      );
     const scenarios = run.comparison.map((a, i) => ({
-      plan: ['Baseline', 'After change', 'Greedy · ' + run.greedyReport.overall_status, 'CP-SAT'][i],
+      plan: ['Baseline', 'After change', 'Greedy · ' + run.greedyReport.overall_status, 'CP-SAT'][
+        i
+      ],
       ...a,
       disruption: a.r4_disruption.r4_disruption_rate_pct,
     }));
@@ -910,7 +1333,11 @@ export default function planner({ parentElement, data: d, setStateValue }) {
     );
   }
   function handovers() {
-    if (run && !run.verified) return card(head('Handovers withheld') + info('The plan failed verification. Review the comparison before retrying.'));
+    if (run && !run.verified)
+      return card(
+        head('Handovers withheld') +
+          info('The plan failed verification. Review the comparison before retrying.'),
+      );
     const rows = run?.handovers || [];
     const hits = d.hits ?? d.sop;
     downloads.handover_checklist = rows;
@@ -921,7 +1348,8 @@ export default function planner({ parentElement, data: d, setStateValue }) {
             ['Impacted R4 pairs', rows.length, 'users'],
             [
               'Absent outgoing reps',
-              new Set(rows.filter((r) => !r.outgoing_available).map((r) => r.previous_owner_id)).size,
+              new Set(rows.filter((r) => !r.outgoing_available).map((r) => r.previous_owner_id))
+                .size,
               'user-round',
             ],
             ['Overdue', sum(rows, 'overdue_flag'), 'clock-3'],
@@ -1016,7 +1444,9 @@ export default function planner({ parentElement, data: d, setStateValue }) {
             ['Maximum utilization', 'max_utilization_limit', 0.9, 1.6, 0.05],
           ]
             .map(([label, key, ...range]) => field(label, number(key, cfg[key], ...range)))
-            .join('')}</div><button class="primary">${icon('check', 16)}Save settings</button></form>`,
+            .join(
+              '',
+            )}</div><button class="primary">${icon('check', 16)}Save settings</button></form>`,
       ) +
       card(
         head('Dataset') +
@@ -1062,7 +1492,8 @@ export default function planner({ parentElement, data: d, setStateValue }) {
       }
     }
     const container = root.querySelector('dialog[open] .suggest') || root.querySelector('.suggest');
-    container.innerHTML = list.join('') || info('No matches. Search by page, territory, rep or HCP.');
+    container.innerHTML =
+      list.join('') || info('No matches. Search by page, territory, rep or HCP.');
     container.hidden = false;
   }
   function render() {
@@ -1071,6 +1502,7 @@ export default function planner({ parentElement, data: d, setStateValue }) {
     const content = {
       Dashboard: dashboard,
       [company]: earnings,
+      [targets]: targetWorkspace,
       Analytics: analytics,
       Performance: performance,
       'HCP continuity': continuity,
@@ -1094,11 +1526,12 @@ export default function planner({ parentElement, data: d, setStateValue }) {
     el('aside').scrollTop = side;
   }
   function go(page, extra = {}) {
-    if (page !== company && !d.kpis) {
+    const needsReport = page === targets && !d.target_report;
+    if (needsReport || (page !== company && !d.kpis)) {
       if (s.wait) return;
       el('dialog').close();
       s.destination = { page, ...extra };
-      return request('load_planning');
+      return request(needsReport ? 'targets' : 'load_planning');
     }
     Object.assign(s, blank, { page }, extra);
     refresh(true);
@@ -1116,6 +1549,11 @@ export default function planner({ parentElement, data: d, setStateValue }) {
     e.preventDefault();
     const form = e.target,
       fields = formValues(form);
+    if (form.id === 'targetRules') {
+      if (+fields.floor > +fields.growth || +fields.growth > +fields.cap)
+        return notify('Budget growth must fall between the floor and cap.');
+      return request('targets', { options: { ...d.target_report.options, ...fields } });
+    }
     if (form.id === 'upload') {
       const reader = new FileReader();
       reader.onload = () =>
@@ -1134,10 +1572,30 @@ export default function planner({ parentElement, data: d, setStateValue }) {
   root.onchange = (e) => {
     const { name, value, form } = e.target;
     if (form && name !== 'template') return;
+    if (name === 'brand' || name === 'targetTeam') {
+      const key = name === 'targetTeam' ? 'team' : 'brand';
+      return request('targets', { options: { ...d.target_report.options, [key]: value } });
+    }
+    if (['quarter', 'method', 'targetView'].includes(name)) {
+      if (name === 'targetView' && value === 'Simulator' && s.method === 'Current')
+        s.method = 'Fair Share';
+      s[name] = value;
+      s.offset = 0;
+      s.sort = '';
+      return refresh(true);
+    }
     if (
-      !['segment', 'region', 'team', 'view', 'period', 'template', 'interval', 'fiscal', 'series'].includes(
-        name,
-      )
+      ![
+        'segment',
+        'region',
+        'team',
+        'view',
+        'period',
+        'template',
+        'interval',
+        'fiscal',
+        'series',
+      ].includes(name)
     )
       return;
     if (name === 'segment') s.state = '';
@@ -1207,7 +1665,10 @@ export default function planner({ parentElement, data: d, setStateValue }) {
         el('dialog input').focus();
         return suggestions('');
       case 'findRow':
-        return go(key, { term: value, view: key === 'Analytics' ? 'Territories' : 'Representatives' });
+        return go(key, {
+          term: value,
+          view: key === 'Analytics' ? 'Territories' : 'Representatives',
+        });
       case 'reset':
         return go(s.page);
       case 'state':
@@ -1238,6 +1699,17 @@ export default function planner({ parentElement, data: d, setStateValue }) {
         s.state = '';
         s.offset = 0;
         break;
+      case 'targetView':
+        if (val === 'Simulator' && s.method === 'Current') s.method = 'Fair Share';
+        Object.assign(s, { targetView: val, offset: 0, sort: '' });
+        return refresh(true);
+      case 'useMethod':
+        Object.assign(s, { method: val, targetView: 'Diagnostics', offset: 0, sort: '' });
+        return refresh(true);
+      case 'resetRules':
+        return request('targets', {
+          options: { team: d.target_report.options.team, brand: d.target_report.options.brand },
+        });
       case 'sort':
         s.desc = s.sort === val ? !s.desc : false;
         s.sort = val;
@@ -1254,7 +1726,9 @@ export default function planner({ parentElement, data: d, setStateValue }) {
         return dialog(
           'Team metric',
           Object.entries(names)
-            .map(([id, n]) => btn('choose', n, s.measure === id ? 'check' : 'chart-pie', 'plain', id))
+            .map(([id, n]) =>
+              btn('choose', n, s.measure === id ? 'check' : 'chart-pie', 'plain', id),
+            )
             .join(''),
         );
       case 'choose':
@@ -1326,11 +1800,12 @@ export default function planner({ parentElement, data: d, setStateValue }) {
   if (response) {
     s.lastReply = result.id;
     s.wait = 0;
-    if (result.action === 'load_planning') {
-      if (d.kpis && s.destination) Object.assign(s, blank, s.destination);
+    if (result.action === 'load_planning' || result.action === 'targets') {
+      if (!result.error && d.kpis && s.destination) Object.assign(s, blank, s.destination);
+      if (result.action === 'targets') s.offset = 0;
       delete s.destination;
-    }
-    else if (!result.error && result.action === 'simulate') Object.assign(s, blank, { page: 'Comparison' });
+    } else if (!result.error && result.action === 'simulate')
+      Object.assign(s, blank, { page: 'Comparison' });
     else if (result.action === 'settings') s.page = 'Settings';
     else if (['upload', 'validate'].includes(result.action)) s.page = 'Data quality';
     else if (result.action === 'sop') s.page = 'Handovers';

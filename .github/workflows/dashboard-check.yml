@@ -22,7 +22,7 @@ jobs:
     steps:
       - name: Install browser driver for the runner's Chrome
         run: npm install --ignore-scripts --no-audit --no-fund --no-save playwright-core@1.58.2
-      - name: Check public results and open territory planning
+      - name: Check public results, territory planning and all six target views
         run: |
           node <<'JS'
           const { chromium } = require('playwright-core');
@@ -52,6 +52,20 @@ jobs:
                   await frame.getByText('Total sales', { exact: true }).waitFor({ timeout: 45000 });
                   await frame.getByText('Sales performance', { exact: true }).waitFor();
                   console.log('Territory planning displayed in', Date.now() - start, 'ms total');
+                  const button = name => frame.getByRole('button', {name, exact: true});
+                  await button('Targets & fairness').click();
+                  for (const [tab, heading] of [
+                    ['Diagnostics', 'Target diagnostics'],
+                    ['PTP distribution', 'Middle 50% of territories'],
+                    ['Boom–bust', 'Reversals by ending quarter'],
+                    ['Fairness', 'Fairness testing'],
+                    ['Simulator', 'Proposed targets'],
+                    ['Model comparison', 'Suggested method'],
+                  ]) {
+                    await button(tab).click();
+                    await frame.getByRole('heading', { name: heading, exact: true }).waitFor();
+                    console.log('Verified', tab);
+                  }
                   return;
                 }
                 await delay(1000);

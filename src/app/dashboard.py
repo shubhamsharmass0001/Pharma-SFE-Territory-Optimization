@@ -43,6 +43,13 @@ def baseline(cfg):
     return overview(dataset(cfg.seed), cfg)
 
 
+@st.cache_data(max_entries=8, show_spinner=False)
+def targets(seed, options):
+    from src.sfe.targets import backtest
+
+    return backtest(dataset(seed), options)
+
+
 def receive():
     state = st.session_state
     req = state.planner.request
@@ -50,10 +57,16 @@ def receive():
     try:
         if req["action"] == "load_planning":
             state.planning_loaded = True
+        elif req["action"] == "targets":
+            report = targets(state.config.seed, req.get("options", {}))
+            state.target_report = report
+            state.planning_loaded = True
         else:
             from src.app.planning import action
 
             reply["message"] = action(state, dataset(state.config.seed), req)
+            if req["action"] == "settings":
+                state.pop("target_report", None)
     except Exception as exc:
         reply["error"] = str(exc) or "Unable to complete the request."
     state.reply = reply
@@ -62,6 +75,9 @@ def receive():
 state = st.session_state
 state.setdefault("config", PlanningConfig(solver_time_limit_seconds=6.0))
 open_earnings = st.query_params.get("view") == "dr-reddys"
+open_targets = st.query_params.get("view") == "targets"
+if open_targets and "target_report" not in state:
+    state.target_report = targets(state.config.seed, {})
 # A direct visit to public results needs no synthetic data, map or solver.
 data = {}
 if not open_earnings or state.get("planning_loaded"):
@@ -71,10 +87,11 @@ data.update(
     config=asdict(state.config),
     earnings=public_results(),
     open_earnings=open_earnings,
+    open_targets=open_targets,
     icons=json.loads((assets / "icons.json").read_text()),
     **{
         name: state[name]
-        for name in ("reply", "run", "hits", "query", "preview")
+        for name in ("reply", "run", "hits", "query", "preview", "target_report")
         if name in state
     },
 )

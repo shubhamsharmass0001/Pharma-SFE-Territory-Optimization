@@ -1,6 +1,6 @@
 # Pharma Sales Force Effectiveness & Territory Optimization
 
-**[Open the live dashboard](https://pharma-sfe-ss.streamlit.app/)** · **[View Dr. Reddy’s quarterly results](https://pharma-sfe-ss.streamlit.app/?view=dr-reddys)**
+**[Open the live dashboard](https://pharma-sfe-ss.streamlit.app/)** · **[Targets & fairness](https://pharma-sfe-ss.streamlit.app/?view=targets)** · **[Dr. Reddy’s quarterly results](https://pharma-sfe-ss.streamlit.app/?view=dr-reddys)**
 
 Explore sales by territory, simulate staffing changes and use OR-Tools to balance workloads and plan handovers.
 
@@ -78,6 +78,25 @@ Use Streamlit 1.52.2 or newer. The dashboard loads its local assets and calls th
 Use the top-right menu on small screens. Scenario results and upload previews are session-local.
 
 The bundled assets in `src/app/assets/` include [DM Sans](https://fontsource.org/fonts/dm-sans), [Lucide icons](https://lucide.dev/license) and simplified state outlines derived from [US Atlas](https://github.com/topojson/us-atlas). License files are included alongside them.
+
+## Target setting and fairness
+
+[Open the target workspace](https://pharma-sfe-ss.streamlit.app/?view=targets) and try **Fair Share** for a single team and brand. All six views share the same selection. On smaller screens, choose the view from the section menu. The CSV export follows the chosen method and quarter. Fairness exports the regression table and Model comparison exports the full-year ranking.
+
+| View | What to check |
+| --- | --- |
+| Diagnostics | Compare sales with targets and inspect performance to plan (PTP) by territory. |
+| PTP distribution | Compare mean and median achievement, dispersion and the number of territories reaching plan. |
+| Boom–bust | Find consecutive quarters that cross from at least 110% to at most 90% or vice versa. Q1 has no prior back-test. |
+| Fairness | Screen prior sales, six-month growth, potential, competition, estimated share and region. R² ≥ 0.30 prompts investigation. Lower values cannot establish fairness. |
+| Simulator | Adjust budget growth, the floor, cap and historical sales weight. Try changing the cap to see how the remaining budget moves. |
+| Model comparison | Compare all five methods across four rolling quarters, inspect recommendations by region and open the suggested allocation. |
+
+**Data and assumptions.** The demo uses synthetic USD sales grouped by territory, brand, simulated baseline team and quarter. The default roster covers 40 of 50 territories. Each filter selection defines a fresh allocation. Historical company quotas and local market shares are unavailable. Current targets are simulated from the trailing four-quarter average, with 5% growth by default. Local share uses a brand-level proxy. Public earnings stay separate from this exercise.
+
+Each 2024 quarter uses the preceding four quarters to set targets before scoring them against observed sales. Default limits are −15% and +30% relative to the territory average. Fair Share weights history at 60% and opportunity at 40%. Two variants blend this with estimated untapped market or doctor reach adjusted for competition. Linear trend extrapolates four observations. All methods respect the same budget to the cent. Missing transactions in the bundled extract count as zero. Territories without prior sales need manual review and zero targets have no PTP.
+
+The illustrative ranking weights absolute target error relative to sales (45%), mean quarterly peak R² (40%) and absolute target changes relative to the current budget (15%). Regional rankings use numeric factors within each region and require at least five valid territories per quarter. Treat rankings as exploratory and validate them on new periods before use. The [calculation module](src/sfe/targets.py) and [edge case tests](tests/test_targets.py) document the assumptions.
 
 ## Reproduce the revenue and planning checks
 

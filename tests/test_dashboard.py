@@ -66,8 +66,8 @@ def test_upload_preview_and_validation():
     assert "Duplicate" in state["preview"]["rejected"][0]["_reject_reason"]
 
 
-@pytest.mark.parametrize("direct", [False, True])
-def test_streamlit_dashboard_mounts(direct):
+@pytest.mark.parametrize("view", ["dashboard", "dr-reddys", "targets"])
+def test_streamlit_dashboard_mounts(view):
     # AppTest 1.52 mocks every runtime registry. Use a real v2 registry so
     # Streamlit serializes the same HTML, JS and CSS that it serves in a browser.
     runtime = MagicMock(spec=Runtime)
@@ -75,18 +75,23 @@ def test_streamlit_dashboard_mounts(direct):
     path = Path(__file__).resolve().parents[1] / "src/app/dashboard.py"
     with patch("streamlit.testing.v1.app_test.MagicMock", return_value=runtime):
         app = AppTest.from_file(str(path), default_timeout=60)
-        if direct:
-            app.query_params["view"] = "dr-reddys"
+        app.query_params["view"] = view
+        if view == "dr-reddys":
             app.run()
             assert not app.exception
             public = json.loads(app.get("bidi_component")[0].proto.json)
             assert public["open_earnings"] and public["earnings"]["quarters"]
-            assert {"kpis", "history", "hcps", "states"}.isdisjoint(public)
+            assert {"kpis", "history", "hcps", "states", "target_report"}.isdisjoint(public)
             app.session_state["planning_loaded"] = True
         app.run()
         assert not app.exception
         planner = json.loads(app.get("bidi_component")[0].proto.json)
-        assert planner["open_earnings"] is direct
+        assert planner["open_earnings"] is (view == "dr-reddys")
+        assert planner["open_targets"] is (view == "targets")
+        if view == "targets":
+            assert len(planner["target_report"]["comparison"]) == 5
+        else:
+            assert "target_report" not in planner
         assert all(planner[key] for key in ("kpis", "history", "hcps", "states"))
 
 
