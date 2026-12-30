@@ -76,3 +76,23 @@ def test_streamlit_dashboard_mounts():
         app = AppTest.from_file(str(path), default_timeout=60).run()
     assert not app.exception
     assert app.get("bidi_component")
+
+
+def test_published_results_are_separate_and_chronological():
+    from src.app.public_results import public_results
+
+    results = public_results()
+    quarters = results["quarters"]
+    assert len(quarters) == 16 and len(results["markets"]) == 4
+    assert quarters[0]["fiscal"] == "Q4 FY22"
+    assert quarters[-1]["fiscal"] == "Q3 FY26"
+    assert quarters[-1]["period"] == "Oct–Dec 2025"
+    assert quarters[-1]["values"]["consolidated"] == 87268
+    assert quarters[-1]["values"]["India"] == 16032
+    assert quarters[-5]["values"]["India"] == 13464
+    assert len({q["source"] for q in quarters}) == 9
+    for q in quarters:
+        assert abs(q["difference"]) <= 1
+        assert set(q["values"]) == {*results["markets"], "global_generics", "consolidated"}
+        assert q["source"].startswith("https://www.drreddys.com/")
+    json.dumps(results, allow_nan=False)

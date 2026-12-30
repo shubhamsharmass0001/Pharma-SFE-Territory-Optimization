@@ -2,8 +2,11 @@
 // Filtering, pagination and chart interactions never require a server round trip.
 export default function planner({ parentElement, data: d, setStateValue }) {
   const root = parentElement.querySelector('#planner');
+  const company = 'Dr. Reddy’s';
+  const { quarters, markets } = d.earnings;
   const pages = {
     Dashboard: 'layout-grid',
+    [company]: 'briefcase-medical',
     Analytics: 'chart-column-big',
     Performance: 'chart-no-axes-combined',
     'HCP continuity': 'contact-round',
@@ -41,7 +44,9 @@ export default function planner({ parentElement, data: d, setStateValue }) {
   };
   const s = (parentElement.plannerState ??= {
     ...blank,
-    page: 'Dashboard',
+    page: d.open_earnings ? company : 'Dashboard',
+    fiscal: quarters.at(-1).fiscal,
+    series: 'global_generics',
     period: Object.keys(periods)[0],
     interval: 'Monthly',
     measure: 'revenue',
@@ -166,12 +171,16 @@ export default function planner({ parentElement, data: d, setStateValue }) {
          `<button data-do="go" data-val="${name}" ${s.page === name ? 'aria-current="page"' : ''}>${icon(ic, 20)}${name}</button>`,
      )
      .join('')}</nav>
-   <div class="side-label">Field teams</div>
+   <div class="side-label">Demo field teams</div>
    <nav>${teams.map((t, i) => btn('team', t, icons[i], '', t)).join('')}</nav>
-   <div class="aside-end"><div class="promo"><div>${icon('flask-conical', 16)}Synthetic demo</div><small>${d.territories.length} territories · ${k.active_reps} reps<br>${k.eligible_hcps} healthcare providers</small>${btn('go', 'Build scenario', 'plus', '', 'Scenario builder')}</div>
+   <div class="aside-end">${s.page === company ? '' : `<div class="promo"><div>${icon('flask-conical', 16)}Synthetic demo</div><small>${d.territories.length} territories · ${k.active_reps} reps<br>${k.eligible_hcps} healthcare providers</small>${btn('go', 'Build scenario', 'plus', '', 'Scenario builder')}</div>`}
    ${btn('help', 'Planning guide', 'circle-help', 'plain')}</div></aside>`;
   }
   function top() {
+    if (s.page === company)
+      return `<div class="top"><span class="disclosure">${icon('book-open', 18)}Public financial results · FY22–FY26</span>
+        <div class="actions">${round('theme', s.dark ? 'moon' : 'sun', 'Switch theme')}
+        ${btn('go', 'Planning demo', 'arrow-right', '', 'Dashboard')}</div></div>`;
     return `<div class="top"><div class="finder">${search('global', 'Search')}<div class="suggest" hidden></div></div><div class="actions">
    ${round('theme', s.dark ? 'moon' : 'sun', 'Switch theme')}${round('alerts', 'bell', 'Planning alerts', 'alert')}${round('help', 'circle-help', 'Planning guide')}
    <span class="separator"></span><button data-do="profile" class="profile"><span class="avatar">${icon('user-round', 22)}</span><span>Territory Planner<small>Synthetic demo</small></span>${icon('chevron-down', 16)}</button></div></div>`;
@@ -191,8 +200,137 @@ export default function planner({ parentElement, data: d, setStateValue }) {
               : page === 'Data quality'
                 ? btn('export', 'Export sfe_v1', 'download', 'primary')
                 : '';
+    if (page === company) {
+      const options = quarters
+        .slice()
+        .reverse()
+        .map((q) => [q.fiscal, q.fiscal + ' · ' + q.period]);
+      actions =
+        select('fiscal', options, s.fiscal, 'Fiscal quarter', 'calendar-days') +
+        download('dr_reddys_quarterly_revenue', 'Export CSV');
+    }
     return `<div class="heading">${round(s.page === 'Dashboard' ? 'find' : 'go', s.page === 'Dashboard' ? 'search' : 'arrow-left', s.page === 'Dashboard' ? 'Search' : 'Dashboard', 'mobile', 'Dashboard')}<h1>${page}</h1>${round('menu', 'menu', 'Navigation', 'mobile')}${actions ? `<div class="actions">${actions}</div>` : ''}</div>`;
   }
+  // The public view never reads or changes the simulated assignments.
+  const crore = (millions) => '₹' + num(millions / 10, 1) + ' cr';
+  function growth(value, prior) {
+    if (!prior) return '<small>—</small>';
+    const change = 100 * (value / prior - 1);
+    return `<span class="delta ${change < 0 ? 'down' : ''}">${change > 0 ? '+' : ''}${num(change, 1)}%</span>`;
+  }
+
+  function revenueChart(index) {
+    const options = [['global_generics', 'Global Generics'], ['consolidated', 'Consolidated'], ...markets];
+    const first = Math.max(0, index - 7);
+    const bars = quarters.slice(first, index + 1).map((q, i) => ({
+      q,
+      now: q.values[s.series],
+      then: quarters[first + i - 4]?.values[s.series],
+    }));
+    const peak = Math.max(...bars.map(({ now, then }) => Math.max(now, then || 0))) / 10;
+    const tick = Math.ceil(peak / 4 / 100) * 100;
+    const grid = [0, 1, 2, 3, 4]
+      .map((i) => `<div class="gridline" style="bottom:${i * 25}%"><small>${num(i * tick)}</small></div>`)
+      .join('');
+    const column = (v, cl) => `<i class="${cl}" style="height:${(100 * v) / (40 * tick)}%"></i>`;
+    const plot = bars
+      .map(({ q, now, then }, i) => {
+        const rows = [['Revenue', crore(now), 0]];
+        if (then != null) rows.push(['Year earlier', crore(then)]);
+        const [quarter, year] = q.fiscal.split(' ');
+        return `<div class="bar" ${tip(q.fiscal + ' · ' + q.period, rows)}>
+        <div class="stack" style="animation-delay:${20 * i}ms">${then == null ? '' : column(then, 'prior')}${column(now, 'current')}</div>
+        <small>${esc(quarter)}<br>${esc(year)}</small></div>`;
+      })
+      .join('');
+    return card(
+      head('Quarterly revenue', select('series', options, s.series, 'Revenue series')) +
+        `<div class="line earnings-key"><small>₹ crore</small><div class="legend">
+        ${index >= 4 ? '<span><i class="dot prior"></i>Year earlier</span>' : ''}
+        <span>${dot(0)}Reported</span></div></div>
+        <div class="plot">${grid}<div class="bars">${plot}</div></div>`,
+      'trend revenue-chart',
+    );
+  }
+
+  function marketMix(current, prior) {
+    const total = current.global_generics;
+    const ranked = markets.slice().sort((a, b) => current[b] - current[a]);
+    const ribbon = ranked
+      .map((m) => `<i style="flex:${current[m]};color:${colors[markets.indexOf(m)]}"></i>`)
+      .join('');
+    const rows = ranked
+      .map((m) => {
+        const share = pct(current[m], total);
+        return `<button data-do="market" data-val="${esc(m)}" aria-pressed="${s.series === m}"
+         title="Show ${esc(m)} revenue trend"><span>${dot(markets.indexOf(m))}${esc(m)}</span>
+         <span>${num(current[m] / 10, 1)}</span><span>${share}</span>${growth(current[m], prior?.[m])}</button>`;
+      })
+      .join('');
+    return card(
+      head('Global Generics by market', icon('chart-pie', 21)) +
+        `<div class="ribbon">${ribbon}</div>
+       <div class="market-list"><div><small>Market</small><small>₹ crore</small><small>Share</small><small>YoY</small></div>
+       ${rows}</div>`,
+      'market-mix',
+    );
+  }
+
+  function earnings() {
+    const index = quarters.findIndex((q) => q.fiscal === s.fiscal);
+    const q = quarters[index],
+      yearAgo = quarters[index - 4];
+    const current = q.values,
+      prior = yearAgo?.values;
+    downloads.dr_reddys_quarterly_revenue = quarters.map((row) => ({
+      fiscal_quarter: row.fiscal,
+      quarter_start: row.start,
+      unit: 'INR million',
+      ...row.values,
+      earnings_release: row.source,
+    }));
+    const boxes = [
+      ['Consolidated revenue', 'consolidated', 'banknote'],
+      ['Global Generics', 'global_generics', 'pill'],
+      ['India revenue', 'India', 'map-pin'],
+    ].map(([label, key, ic]) => [
+      label,
+      crore(current[key]),
+      ic,
+      prior ? `${crore(prior[key])} in ${yearAgo.fiscal}` : 'Prior year outside sample',
+      prior ? growth(current[key], prior[key]) : '',
+    ]);
+
+    const largest = markets.reduce((a, b) => (current[a] > current[b] ? a : b));
+    let story = `${largest} accounted for ${pct(current[largest], current.global_generics)} of Global Generics revenue in ${q.fiscal}.`;
+    if (prior) {
+      const diff = (m) => current[m] - prior[m];
+      const sorted = markets.slice().sort((a, b) => diff(b) - diff(a));
+      const movement = (m) => `${m} revenue ${diff(m) >= 0 ? 'rose' : 'fell'} by ${crore(Math.abs(diff(m)))}`;
+      story =
+        diff(sorted[0]) > 0
+          ? `${movement(sorted[0])} year over year, the largest gain across the four markets. ${movement(sorted.at(-1))} over the same period.`
+          : `${movement(sorted.at(-1))} year over year, the largest decline across the four markets.`;
+    }
+    const link = (row) =>
+      `<a href="${esc(row.source)}" target="_blank" rel="noopener noreferrer">${icon('book-open', 16)}${esc(row.release)} earnings release ${icon('arrow-right', 15)}</a>`;
+    const sources = [...new Set([link(q), ...(yearAgo ? [link(yearAgo)] : [])])].join('');
+    return (
+      `<div class="earnings-context">${icon('book-open', 16)}Public results · ${esc(q.period)}</div>` +
+      `<div class="earnings-kpis">${metrics(boxes)}</div>` +
+      `<div class="pair earnings-pair">${revenueChart(index)}${marketMix(current, prior)}</div>` +
+      card(
+        `<div class="earnings-story"><div>${head('Market highlights', icon('trending-up', 20))}
+        <p>${esc(story)}</p>
+        <small>To assess field coverage, compare territory sales with provider reach, visit frequency and rep capacity. These figures cover whole markets.</small></div>
+        <div>${head('Dr. Reddy’s Laboratories')}${sources}
+        <small>Public disclosures · April–March fiscal year · CSV in ₹ million</small>
+        ${q.difference ? '<small>Regional figures differ from the published subtotal by ₹0.1 crore.</small>' : ''}</div></div>`,
+        'earnings-notes',
+      )
+    );
+  }
+
   // Aggregate monthly sales and calls for the selected period.
   function dashboard() {
     const [from, to] = periods[s.period];
@@ -284,6 +422,7 @@ export default function planner({ parentElement, data: d, setStateValue }) {
       'ranking',
     );
     return (
+      btn('go', 'Dr. Reddy’s · Public results', 'briefcase-medical', 'earnings-shortcut', company) +
       metrics(boxes) +
       `<div class="pair mainrow">${trend}${share(current)}</div><div class="pair">${lower}${mapCard(stats)}</div>`
     );
@@ -930,6 +1069,7 @@ export default function planner({ parentElement, data: d, setStateValue }) {
     downloads = {};
     const content = {
       Dashboard: dashboard,
+      [company]: earnings,
       Analytics: analytics,
       Performance: performance,
       'HCP continuity': continuity,
@@ -987,7 +1127,12 @@ export default function planner({ parentElement, data: d, setStateValue }) {
   root.onchange = (e) => {
     const { name, value, form } = e.target;
     if (form && name !== 'template') return;
-    if (!['segment', 'region', 'team', 'view', 'period', 'template', 'interval'].includes(name)) return;
+    if (
+      !['segment', 'region', 'team', 'view', 'period', 'template', 'interval', 'fiscal', 'series'].includes(
+        name,
+      )
+    )
+      return;
     if (name === 'segment') s.state = '';
     if (name === 'template') {
       const { effective, preset, fallback } = formValues(form);
@@ -1012,7 +1157,7 @@ export default function planner({ parentElement, data: d, setStateValue }) {
   };
   root.onkeydown = (e) => {
     if (e.key === 'Escape') {
-      el('.suggest').hidden = true;
+      el('.suggest')?.setAttribute('hidden', '');
       el('.tooltip').hidden = true;
     }
     if (e.key === 'Enter' && e.target.name === 'global') {
@@ -1024,7 +1169,7 @@ export default function planner({ parentElement, data: d, setStateValue }) {
   };
   root.onclick = (e) => {
     const target = e.target.closest('[data-do]');
-    if (!e.target.closest('.finder')) el('.suggest').hidden = true;
+    if (!e.target.closest('.finder')) el('.suggest')?.setAttribute('hidden', '');
     if (e.target.name === 'global') suggestions(e.target.value);
     if (!target) return;
     const { do: act, val } = target.dataset;
@@ -1041,6 +1186,11 @@ export default function planner({ parentElement, data: d, setStateValue }) {
         );
       case 'go':
         return go(val);
+      case 'market':
+        s.series = s.series === val ? 'global_generics' : val;
+        refresh();
+        el('.revenue-chart').scrollIntoView({ block: 'nearest' });
+        return;
       case 'team':
         return go('Analytics', { team: val });
       case 'close':
@@ -1134,7 +1284,7 @@ export default function planner({ parentElement, data: d, setStateValue }) {
               'Analytics and Performance show Q1 2025 capacity. HCP continuity tracks healthcare providers by opportunity tier.',
             ) +
             info(
-              'Run a scenario to compare plans and review the R4 handover checklist. Results stay in this browser session. All data is synthetic.',
+              'Run a scenario to compare plans and review the R4 handover checklist. Results stay in this browser session. Staffing scenarios use synthetic data. The Dr. Reddy’s page uses published revenue only.',
             ) +
             btn('go', 'Build scenario', 'layers', 'primary', 'Scenario builder'),
         );

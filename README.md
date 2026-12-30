@@ -64,6 +64,7 @@ python3 -m venv .venv
 Use Streamlit 1.52.2 or newer. The dashboard loads its local assets and calls the planning modules directly, so it can run independently of the API. To use a different port, append `--server.port 8502` to the Streamlit command.
 
 - **Dashboard** compares 2024 sales, units and field calls against the same period in 2023. Team totals use the rep’s simulated baseline team. Select a state to filter the territory ranking. The map uses legacy state codes from the synthetic source.
+- **Dr. Reddy’s** shows public quarterly results separately from the synthetic plan. Choose a fiscal quarter and click a market to change the revenue chart. Each card compares the selected quarter to the same quarter a year earlier where available. Values appear in ₹ crore and export in the original ₹ millions. Append `?view=dr-reddys` to the dashboard URL to open this page directly.
 - **Analytics**, **Performance** and **HCP continuity** show the Q1 2025 plan. Filter by region or team, search for an ID and export matching records.
 - **Scenario builder** compares a staffing or boundary change against the baseline, greedy allocation and CP-SAT. **Comparison** uses fictional coordinates in kilometers. **Handovers** provides the R4 checklist and procedure search.
 - **Data quality** previews and validates CSV/XLSX files without replacing the baseline. **Settings** controls the seed, workload thresholds and solver time. Changing settings clears the current scenario.

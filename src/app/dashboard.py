@@ -14,6 +14,7 @@ if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
 from src.app.planning import PlanningConfig, action, load_dataset, overview
+from src.app.public_results import public_results
 
 st.set_page_config(
     page_title="Pharma SFE · Territory Planning", page_icon="💊", layout="wide"
@@ -54,6 +55,8 @@ state.setdefault("config", PlanningConfig(solver_time_limit_seconds=6.0))
 data = baseline(state.config)
 data.update(
     config=asdict(state.config),
+    earnings=public_results(),
+    open_earnings=st.query_params.get("view") == "dr-reddys",
     icons=json.loads((assets / "icons.json").read_text()),
     states=json.loads((assets / "states.json").read_text()),
     **{
