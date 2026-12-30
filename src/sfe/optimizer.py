@@ -17,8 +17,6 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 import pandas as pd
-from ortools.sat.python import cp_model
-from sklearn.cluster import KMeans
 
 from .config import OPTIMIZER_PRESETS, PlanningConfig
 from .metrics import estimate_hcp_travel_hours
@@ -187,6 +185,8 @@ def run_kmeans_benchmark(
     effective_date: str = "2025-01-01",
 ) -> Dict[str, Any]:
     """Geographic K-Means clustering benchmark (shows why clusters alone cannot enforce capacity)."""
+    from sklearn.cluster import KMeans
+
     capacity = capacity_on(dataset, scenario_id, effective_date)
     cap = capacity[
         (capacity.team_id == team_id) & capacity.is_active.fillna(True)
@@ -319,6 +319,8 @@ def optimize_team_cpsat(
     baseline_owner_map: Optional[Dict[Tuple[str, str], str]] = None,
 ) -> Tuple[Dict[str, str], Dict[str, Any]]:
     """Solve binary HCP-to-rep assignment for one team using OR-Tools CP-SAT."""
+    from ortools.sat.python import cp_model
+
     weights = dict(OPTIMIZER_PRESETS.get(preset, OPTIMIZER_PRESETS["balanced"]))
     if custom_weights:
         weights.update(custom_weights)

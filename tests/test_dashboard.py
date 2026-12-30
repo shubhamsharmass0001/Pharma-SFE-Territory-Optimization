@@ -66,16 +66,28 @@ def test_upload_preview_and_validation():
     assert "Duplicate" in state["preview"]["rejected"][0]["_reject_reason"]
 
 
-def test_streamlit_dashboard_mounts():
+@pytest.mark.parametrize("direct", [False, True])
+def test_streamlit_dashboard_mounts(direct):
     # AppTest 1.52 mocks every runtime registry. Use a real v2 registry so
     # Streamlit serializes the same HTML, JS and CSS that it serves in a browser.
     runtime = MagicMock(spec=Runtime)
     runtime.bidi_component_registry = BidiComponentManager()
     path = Path(__file__).resolve().parents[1] / "src/app/dashboard.py"
     with patch("streamlit.testing.v1.app_test.MagicMock", return_value=runtime):
-        app = AppTest.from_file(str(path), default_timeout=60).run()
-    assert not app.exception
-    assert app.get("bidi_component")
+        app = AppTest.from_file(str(path), default_timeout=60)
+        if direct:
+            app.query_params["view"] = "dr-reddys"
+            app.run()
+            assert not app.exception
+            public = json.loads(app.get("bidi_component")[0].proto.json)
+            assert public["open_earnings"] and public["earnings"]["quarters"]
+            assert {"kpis", "history", "hcps", "states"}.isdisjoint(public)
+            app.session_state["planning_loaded"] = True
+        app.run()
+        assert not app.exception
+        planner = json.loads(app.get("bidi_component")[0].proto.json)
+        assert planner["open_earnings"] is direct
+        assert all(planner[key] for key in ("kpis", "history", "hcps", "states"))
 
 
 def test_published_results_are_separate_and_chronological():

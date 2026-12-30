@@ -159,7 +159,8 @@ export default function planner({ parentElement, data: d, setStateValue }) {
     s.wait = Date.now();
     root.querySelector('.busy').hidden = false;
     root.querySelector('.busy span').textContent =
-      action === 'simulate' ? 'Comparing plans with greedy and CP-SAT solvers…' : 'Updating…';
+      action === 'simulate' ? 'Comparing plans with greedy and CP-SAT solvers…' :
+      action === 'load_planning' ? 'Loading territory planning…' : 'Updating…';
     setStateValue('request', { action, ...payload, id: s.wait });
   }
   const logo = `<svg width="35" height="35" viewBox="0 0 36 36" aria-hidden="true"><g fill="currentColor">${[0, 90, 180, 270].map((a) => `<path transform="rotate(${a} 18 18)" d="M18 1Q26 9 23.5 12.5L18 17 12.5 12.5Q10 9 18 1"/>`).join('')}</g></svg>`;
@@ -1093,6 +1094,12 @@ export default function planner({ parentElement, data: d, setStateValue }) {
     el('aside').scrollTop = side;
   }
   function go(page, extra = {}) {
+    if (page !== company && !d.kpis) {
+      if (s.wait) return;
+      el('dialog').close();
+      s.destination = { page, ...extra };
+      return request('load_planning');
+    }
     Object.assign(s, blank, { page }, extra);
     refresh(true);
   }
@@ -1319,7 +1326,11 @@ export default function planner({ parentElement, data: d, setStateValue }) {
   if (response) {
     s.lastReply = result.id;
     s.wait = 0;
-    if (!result.error && result.action === 'simulate') Object.assign(s, blank, { page: 'Comparison' });
+    if (result.action === 'load_planning') {
+      if (d.kpis && s.destination) Object.assign(s, blank, s.destination);
+      delete s.destination;
+    }
+    else if (!result.error && result.action === 'simulate') Object.assign(s, blank, { page: 'Comparison' });
     else if (result.action === 'settings') s.page = 'Settings';
     else if (['upload', 'validate'].includes(result.action)) s.page = 'Data quality';
     else if (result.action === 'sop') s.page = 'Handovers';

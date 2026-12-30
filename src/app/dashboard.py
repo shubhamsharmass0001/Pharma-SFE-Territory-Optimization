@@ -13,8 +13,8 @@ ROOT = str(HERE.parents[1])
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
-from src.app.planning import PlanningConfig, action, load_dataset, overview
 from src.app.public_results import public_results
+from src.sfe.config import PlanningConfig
 
 st.set_page_config(
     page_title="Pharma SFE · Territory Planning", page_icon="💊", layout="wide"
@@ -31,11 +31,15 @@ st.html(f"""<style>
 
 @st.cache_data(max_entries=3, show_spinner=False)
 def dataset(seed):
+    from src.app.planning import load_dataset
+
     return load_dataset(seed)
 
 
 @st.cache_data(max_entries=4, show_spinner=False)
 def baseline(cfg):
+    from src.app.planning import overview
+
     return overview(dataset(cfg.seed), cfg)
 
 
@@ -44,7 +48,12 @@ def receive():
     req = state.planner.request
     reply = dict(id=req["id"], action=req["action"])
     try:
-        reply["message"] = action(state, dataset(state.config.seed), req)
+        if req["action"] == "load_planning":
+            state.planning_loaded = True
+        else:
+            from src.app.planning import action
+
+            reply["message"] = action(state, dataset(state.config.seed), req)
     except Exception as exc:
         reply["error"] = str(exc) or "Unable to complete the request."
     state.reply = reply
@@ -52,13 +61,17 @@ def receive():
 
 state = st.session_state
 state.setdefault("config", PlanningConfig(solver_time_limit_seconds=6.0))
-data = baseline(state.config)
+open_earnings = st.query_params.get("view") == "dr-reddys"
+# A direct visit to public results needs no synthetic data, map or solver.
+data = {}
+if not open_earnings or state.get("planning_loaded"):
+    data = baseline(state.config)
+    data["states"] = json.loads((assets / "states.json").read_text())
 data.update(
     config=asdict(state.config),
     earnings=public_results(),
-    open_earnings=st.query_params.get("view") == "dr-reddys",
+    open_earnings=open_earnings,
     icons=json.loads((assets / "icons.json").read_text()),
-    states=json.loads((assets / "states.json").read_text()),
     **{
         name: state[name]
         for name in ("reply", "run", "hits", "query", "preview")
