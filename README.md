@@ -1,8 +1,14 @@
 # Pharma Sales Force Effectiveness & Territory Optimization
 
-**End-to-End Pharma SFE Planning Tool: Territory Alignment, Workload Balancing, Staffing-Shock Simulation, OR-Tools Optimization & R4 Handovers**
+**[Open the live dashboard](https://pharma-sfe-ss.streamlit.app/)** · **[View Dr. Reddy’s quarterly results](https://pharma-sfe-ss.streamlit.app/?view=dr-reddys)**
 
-> The planning baseline, teams, providers and assignments are synthetic. A separate [public revenue sample](Data/examples/) contains regional figures from Dr. Reddy’s earnings releases for testing. This project uses no internal company records.
+Explore sales by territory, simulate staffing changes and use OR-Tools to balance workloads and plan handovers.
+
+| Territory planning · Synthetic data | Dr. Reddy’s · Public results |
+| :--- | :--- |
+| [![2024 sales, units sold, field calls and monthly sales by team](screenshots/live-dashboard.jpg)](https://pharma-sfe-ss.streamlit.app/) | [![Dr. Reddy’s Q3 FY26 revenue and Global Generics sales by market](screenshots/dr-reddys-results.jpg)](https://pharma-sfe-ss.streamlit.app/?view=dr-reddys) |
+
+The planning demo uses synthetic teams, providers and assignments. The separate Dr. Reddy’s view compares 16 quarters of [public revenue data](Data/examples/) from earnings releases. This project uses no internal company records.
 
 ![Python](https://img.shields.io/badge/Python-3.10+-blue?logo=python&logoColor=white)
 ![DuckDB](https://img.shields.io/badge/SQL-DuckDB-yellow?logo=duckdb)
