@@ -11,6 +11,7 @@ import argparse
 import json
 from datetime import datetime, timezone
 from pathlib import Path
+from os.path import relpath
 from typing import Any, Dict
 
 import pandas as pd
@@ -25,7 +26,7 @@ from .metrics import (
     summarize_scenario_kpis,
 )
 from .model import find_overlapping_assignments, reconcile_sales
-from .optimizer import optimize_scenario
+from .optimizer import optimize_scenario, plan_verified
 from .scenarios import apply_scenario, build_default_scenarios
 
 
@@ -49,6 +50,9 @@ def run_full_pipeline(
     sales_recon = reconcile_sales(baseline, raw_sales_df=raw_sales)
     overlaps = find_overlapping_assignments(baseline.fact_assignments, scenario_id="BASELINE")
 
+    if not sales_recon["reconciled"] or not overlaps.empty:
+        raise ValueError("Baseline integrity checks failed. Exports withheld.")
+
     # 2. Compute baseline metrics
     rep_base = compute_rep_metrics(baseline, scenario_id="BASELINE", config=cfg)
     terr_base = compute_territory_metrics(baseline, scenario_id="BASELINE", config=cfg)
@@ -63,6 +67,7 @@ def run_full_pipeline(
 
     # 4. Run ready-to-run scenarios + preset comparisons
     scenario_results: Dict[str, Any] = {}
+    failed_plans = []
     for spec in build_default_scenarios():
         scen_ds, scen_info = apply_scenario(baseline, spec, config=cfg)
         raw_scen_kpis = summarize_scenario_kpis(scen_ds, scenario_id=spec.scenario_id, config=cfg)
@@ -71,6 +76,8 @@ def run_full_pipeline(
         greedy_ds, greedy_report = optimize_scenario(
             scen_ds, spec.scenario_id, config=cfg, method="greedy", effective_date=spec.effective_date
         )
+        if not plan_verified(greedy_report):
+            failed_plans.append(f"{spec.scenario_id}/greedy")
         greedy_kpis = summarize_scenario_kpis(greedy_ds, scenario_id=spec.scenario_id, config=cfg)
 
         # OR-Tools CP-SAT presets (balanced for all; also low_disruption & workload_first for PAIN-1)
@@ -81,16 +88,27 @@ def run_full_pipeline(
                 scen_ds, spec.scenario_id, config=cfg, preset=preset, method="cpsat", effective_date=spec.effective_date
             )
             opt_kpis = summarize_scenario_kpis(opt_ds, scenario_id=spec.scenario_id, config=cfg)
-            ho_df = generate_handover_checklist(opt_ds, spec.scenario_id, effective_date=spec.effective_date, config=cfg)
+            verified = plan_verified(opt_report)
+            ho_df = None
+            if verified:
+                ho_df = generate_handover_checklist(opt_ds, spec.scenario_id, effective_date=spec.effective_date, config=cfg)
+            else:
+                failed_plans.append(f"{spec.scenario_id}/{preset}")
             if preset == "balanced":
-                opt_rep_df = compute_rep_metrics(opt_ds, scenario_id=spec.scenario_id, config=cfg)
-                opt_rep_df.to_csv(reports_dir / f"{spec.scenario_id.lower()}_balanced_reps.csv", index=False)
-                ho_df.to_csv(reports_dir / f"{spec.scenario_id.lower()}_handovers.csv", index=False)
+                reps_file = reports_dir / f"{spec.scenario_id.lower()}_balanced_reps.csv"
+                handover_file = reports_dir / f"{spec.scenario_id.lower()}_handovers.csv"
+                if verified:
+                    compute_rep_metrics(opt_ds, scenario_id=spec.scenario_id, config=cfg).to_csv(reps_file, index=False)
+                    ho_df.to_csv(handover_file, index=False)
+                else:
+                    # Do not expose stale generated reports from an earlier successful run.
+                    reps_file.unlink(missing_ok=True)
+                    handover_file.unlink(missing_ok=True)
             cpsat_runs[preset] = {
                 "solver_report": opt_report,
                 "kpis": {k: v for k, v in opt_kpis.items() if k != "r4_disruption"},
                 "r4_disruption": {k: v for k, v in opt_kpis["r4_disruption"].items() if k != "details"},
-                "handover_count": int(len(ho_df)),
+                "handover_count": len(ho_df) if verified else 0,
             }
 
         scenario_results[spec.scenario_id] = {
@@ -117,10 +135,11 @@ def run_full_pipeline(
         "baseline_overlapping_assignments": int(len(overlaps)),
         "baseline_kpis": {k: v for k, v in base_kpis.items() if k != "r4_disruption"},
         "sfe_v1_export": {
-            "export_dir": sfe_v1_res["export_dir"],
+            "export_dir": relpath(sfe_v1_res["export_dir"], reports_dir),
             "validation": sfe_v1_res["validation"],
         },
-        "powerbi_export_dir": str(pbi_dir),
+        "powerbi_export_dir": relpath(pbi_dir, reports_dir),
+        "failed_plans": failed_plans,
         "scenarios": scenario_results,
     }
     (reports_dir / "run_summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
@@ -143,6 +162,8 @@ def main() -> None:
         reports_dir=args.reports_dir,
         solver_time_limit=args.solver_time_limit,
     )
+    if res["failed_plans"]:
+        raise SystemExit(f"Plans failed verification: {res['failed_plans']}. See run_summary.json.")
     print("Pipeline complete!")
     print(f"  Baseline workload CV: {res['baseline_kpis']['workload_cv']}")
     print(f"  Sales reconciled:     {res['sales_reconciliation']['reconciled']}")

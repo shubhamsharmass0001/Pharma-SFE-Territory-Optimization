@@ -2,8 +2,8 @@
 
 **End-to-End Pharma SFE Planning Tool: Territory Alignment, Workload Balancing, Staffing-Shock Simulation, OR-Tools Optimization & R4 Handovers**
 
-> **Disclaimer & Attribution:**
-> This project uses **100% synthetic data** to simulate pharmaceutical sales territory planning, workload balancing, and resource allocation. All datasets, geographic coordinates, team names, and business scenarios are fictional and intended solely for educational and portfolio purposes. 
+> The planning baseline, teams, providers and assignments are synthetic. A separate [public revenue sample](Data/examples/) contains regional figures from Dr. Reddy’s earnings releases for testing. This project uses no internal company records.
+
 ![Python](https://img.shields.io/badge/Python-3.10+-blue?logo=python&logoColor=white)
 ![DuckDB](https://img.shields.io/badge/SQL-DuckDB-yellow?logo=duckdb)
 ![OR--Tools](https://img.shields.io/badge/Optimization-OR--Tools%20CP--SAT-green)
@@ -72,6 +72,19 @@ Use the top-right menu on small screens. Scenario results and upload previews ar
 
 The bundled assets in `src/app/assets/` include [DM Sans](https://fontsource.org/fonts/dm-sans), [Lucide icons](https://lucide.dev/license) and simplified state outlines derived from [US Atlas](https://github.com/topojson/us-atlas). License files are included alongside them.
 
+## Reproduce the revenue and planning checks
+
+In **Data quality**, select **territory_period**, choose [DRL_market_quarters_INR.csv](Data/examples/DRL_market_quarters_INR.csv), then use **Preview file** and **Validate rows**. A fresh session should accept all 64 rows. To preview your own territory IDs, first validate a clean **territories** file. Its directory replaces the default demo and sample IDs in that session. Validation leaves the planning baseline unchanged.
+
+[Validation results](reports/validation.md) cover the public figures, deliberately invalid inputs and synthetic staffing scenarios. Run `python -m pytest -q` and `python -m src.sfe.pipeline --seed 42 --solver-time-limit 4` to repeat the regression suite and demo plans. Report paths in `run_summary.json` are relative to the reports directory.
+
+**Scenario rules**
+
+- Use a unique scenario ID. Resignation, reduced headcount and temporary vacancy require explicit rep selections. A temporary vacancy also needs an exclusive `end_date`. Original ownership and capacity resume that day.
+- Locked assignments stay with their owner. If the selected staffing change makes a lock impossible, the plan fails verification. Review the conflict before trying again.
+- The API optimizes from the original scenario and uses its effective date. It returns HTTP 409 for unverified plans. Handovers require a verified plan. A failed retry leaves any previously verified plan intact.
+- The standalone generator and SQL analysis use `outputs/pharma_data` and `outputs/pharma_analysis`. Set `SFE_LEGACY_DIR` to choose another output root.
+
 ## Example API Requests
 
 ```bash
@@ -126,7 +139,7 @@ Generated at `exports/sfe_v1/` (baseline only by default):
 
 | Category | Details |
 |---|---|
-| **Reused (preserved unchanged)** | `Data/raw/*.csv`, `Data/analysis/*.csv`, `screenshots/*.png`, `src/generate_pharma_data.py`, `src/pharma_sql_analysis.py` |
+| **Original components** | `Data/raw/*.csv`, `Data/analysis/*.csv`, `screenshots/*.png`, `src/generate_pharma_data.py`, `src/pharma_sql_analysis.py` |
 | **Added** | `src/sfe/` (`config`, `model`, `data_gen`, `metrics`, `importer`, `scenarios`, `optimizer`, `handovers`, `exporter`, `ai_summary`, `pipeline`), `src/api/main.py`, `src/app/dashboard.py`, `docs/data_audit.md`, `docs/R4_handover_SOP.md`, `docs/powerbi_guide.md`, `reports/business_report.md`, `tests/test_acceptance.py`, `tests/test_api_and_importer.py`, `.env.example`, `.gitignore`, `pyproject.toml` |
 
 ---
@@ -143,7 +156,7 @@ Generated at `exports/sfe_v1/` (baseline only by default):
 
 ## Short Interview Walkthrough (One Decision & Trade-off)
 
-> *"When 3 high-load reps exited `PAIN-1` (vacating 35 HCPs and 9 `R4` accounts), a greedy capacity rebalance restored 100% coverage and cut workload CV from `0.681` to `0.554`, **but** it triggered **39% `R4` disruption** (`30` avoidable moves). By switching to a constrained OR-Tools CP-SAT model with `low_disruption` weights, we restored 100% coverage with **zero avoidable `R4` moves** (`9.0%` disruption — strictly forced moves only), and our `balanced` preset traded 13 avoidable `R4` moves to cut `OTC GEN` CV from `0.641` to `0.204`. I also reported honestly that a 4-second `workload_first` run returned a worse feasible incumbent (`CV = 0.929`), proving why independent verification and explicit optimality-gap reporting matter in operations modeling."*
+In the seed 42 simulation, three PAIN-1 departures left 35 providers without owners. Greedy allocation restored coverage and disrupted 39 of 100 R4 relationships. The low-disruption plan also restored coverage, with 20 disrupted relationships and about 142 additional estimated travel hours compared with greedy. These are time-limited simulation results. See the [business report](reports/business_report.md) for the full comparison.
 
 ---
 

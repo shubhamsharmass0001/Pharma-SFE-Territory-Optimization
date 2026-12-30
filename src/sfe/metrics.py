@@ -22,7 +22,7 @@ import numpy as np
 import pandas as pd
 
 from .config import PlanningConfig
-from .model import PlanningDataset
+from .model import PlanningDataset, capacity_on, get_active_assignments_on
 
 
 def estimate_hcp_travel_hours(
@@ -104,11 +104,9 @@ def compute_rep_metrics(
     eval_date = pd.Timestamp(as_of_date or cfg.planning_quarter)
 
     # Rep capacity for scenario (fallback to BASELINE if scenario rows not present)
-    cap = dataset.fact_rep_capacity.copy()
-    if (cap["scenario_id"] == scenario_id).any():
-        cap = cap[cap["scenario_id"] == scenario_id]
-    else:
-        cap = cap[cap["scenario_id"] == "BASELINE"]
+    cap = capacity_on(dataset, scenario_id, eval_date)
+    if cap.empty:
+        cap = capacity_on(dataset, "BASELINE", eval_date)
 
     reps = dataset.dim_reps.copy()
     rep_df = reps.merge(
@@ -303,8 +301,12 @@ def compute_territory_metrics(
     )
 
     # Additive HCP potential at territory grain (no repeated territory totals)
+    asgn = get_active_assignments_on(dataset.fact_assignments, eval_date, scenario_id)
+    hcps = dataset.dim_hcps.copy()
+    territories = asgn.drop_duplicates("hcp_id").set_index("hcp_id").territory_id
+    hcps["territory_id"] = hcps.hcp_id.map(territories).fillna(hcps.territory_id)
     hcp_terr = (
-        dataset.dim_hcps.groupby("territory_id", as_index=False)
+        hcps.groupby("territory_id", as_index=False)
         .agg(
             hcp_count=("hcp_id", "nunique"),
             r4_hcp_count=("r_tier", lambda s: int((s == "R4").sum())),
@@ -314,18 +316,8 @@ def compute_territory_metrics(
     )
 
     # Unassigned HCPs per territory
-    asgn = dataset.fact_assignments[dataset.fact_assignments["scenario_id"] == scenario_id].copy()
-    if not asgn.empty:
-        start = pd.to_datetime(asgn["effective_from"])
-        end = pd.to_datetime(asgn["effective_to"].fillna("2200-12-31"))
-        asgn = asgn[(start <= eval_date) & (eval_date < end)]
-        assigned_hcp_ids = set(
-            asgn[asgn["rep_id"].notna() & (asgn["rep_id"].astype(str) != "") & (asgn["rep_id"].astype(str) != "UNASSIGNED")]["hcp_id"]
-        )
-    else:
-        assigned_hcp_ids = set()
-
-    unassigned_df = dataset.dim_hcps[~dataset.dim_hcps["hcp_id"].isin(assigned_hcp_ids)]
+    assigned = asgn.rep_id.notna() & ~asgn.rep_id.isin(["", "UNASSIGNED"])
+    unassigned_df = hcps[~hcps.hcp_id.isin(asgn.loc[assigned, "hcp_id"])]
     unassigned_terr = (
         unassigned_df.groupby("territory_id", as_index=False)
         .agg(unassigned_hcps=("hcp_id", "nunique"))

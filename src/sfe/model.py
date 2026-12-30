@@ -230,9 +230,30 @@ def reconcile_sales(dataset: PlanningDataset, raw_sales_df: Optional[pd.DataFram
     view_total = float(con.execute("SELECT COALESCE(SUM(territory_sales_usd), 0.0) FROM v_hcp_sales_guard").fetchone()[0])
     qtr_total = float(con.execute("SELECT COALESCE(SUM(sales), 0.0) FROM v_sales_by_territory_quarter").fetchone()[0])
     raw_total = float(raw_sales_df["revenue_usd"].sum()) if raw_sales_df is not None else fact_total
+    territory_quarters = con.execute(
+        "SELECT territory_id, quarter_start, sales FROM v_sales_by_territory_quarter"
+    ).df()
     con.close()
 
+    # Grand totals alone hide transfers between markets or reporting periods.
+    def by_quarter(frame, amount):
+        dates = frame["quarter_start"] if "quarter_start" in frame else frame["month"]
+        quarter = pd.to_datetime(dates).dt.to_period("Q")
+        keys = [frame["territory_id"].astype(str), quarter.rename("period")]
+        grouped = frame.groupby(keys, dropna=False)[amount].agg(["sum", "size"])
+        grouped["sum"] = grouped["sum"].astype(float)
+        return grouped
+
+    fact = by_quarter(dataset.fact_sales, "revenue_usd")
+    view = by_quarter(territory_quarters, "sales")
+    view_ok = fact["sum"].round(2).equals(view["sum"].round(2)) and view["size"].eq(1).all()
+    raw_ok = True
+    if raw_sales_df is not None:
+        raw = by_quarter(raw_sales_df, "revenue_usd")
+        raw_ok = raw.round(2).equals(fact.round(2))
+
     return {
+        "territory_quarters_match": bool(view_ok and raw_ok),
         "raw_total_usd": round(raw_total, 2),
         "fact_sales_total_usd": round(fact_total, 2),
         "territory_view_total_usd": round(view_total, 2),
@@ -241,7 +262,8 @@ def reconcile_sales(dataset: PlanningDataset, raw_sales_df: Optional[pd.DataFram
         "delta_view_vs_fact": round(abs(view_total - fact_total), 4),
         "delta_qtr_vs_fact": round(abs(qtr_total - fact_total), 4),
         "reconciled": (
-            abs(fact_total - raw_total) < 0.05
+            bool(view_ok and raw_ok)
+            and abs(fact_total - raw_total) < 0.05
             and abs(view_total - fact_total) < 0.05
             and abs(qtr_total - fact_total) < 0.05
         ),
@@ -265,3 +287,26 @@ def get_active_assignments_on(
     start = pd.to_datetime(df["effective_from"])
     end = pd.to_datetime(df["effective_to"].fillna("2200-12-31"))
     return df[(start <= target) & (target < end)].copy()
+
+
+def capacity_on(dataset: PlanningDataset, scenario_id: str, as_of_date: str) -> pd.DataFrame:
+    """Resolve staffing at a date without changing the scenario capacity snapshot."""
+    rows = dataset.fact_rep_capacity
+    cap = rows[rows.scenario_id == scenario_id].copy()
+    events = dataset.fact_vacancy_events
+    if events.empty or scenario_id == "BASELINE":
+        return cap
+    events = events[events.scenario_id == scenario_id]
+    if events.empty:
+        return cap
+    day = pd.Timestamp(as_of_date)
+    before = day < pd.to_datetime(events.effective_date)
+    after = pd.to_datetime(events.end_date).le(day)
+    restore = events.loc[(before | after) & events.event_type.ne("NEW_JOINER"), "rep_id"]
+    if not restore.empty:
+        original = rows[(rows.scenario_id == "BASELINE") & rows.rep_id.isin(restore)].copy()
+        original["scenario_id"] = scenario_id
+        cap = pd.concat([cap[~cap.rep_id.isin(restore)], original], ignore_index=True)
+    future = events.loc[before & events.event_type.eq("NEW_JOINER"), "rep_id"]
+    cap.loc[cap.rep_id.isin(future), ["is_active", "available_field_hours", "fte"]] = [False, 0.0, 0.0]
+    return cap

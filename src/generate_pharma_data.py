@@ -8,13 +8,14 @@ import pandas as pd
 import numpy as np
 from faker import Faker
 import os
+from pathlib import Path
 import json
 
 fake = Faker()
 np.random.seed(42)
 Faker.seed(42)
 
-OUTPUT_DIR = "/home/claude/pharma_data"
+OUTPUT_DIR = Path(os.environ.get("SFE_LEGACY_DIR", Path(__file__).resolve().parents[1] / "outputs")) / "pharma_data"
 os.makedirs(OUTPUT_DIR, exist_ok=True)
 
 # ─────────────────────────────────────────

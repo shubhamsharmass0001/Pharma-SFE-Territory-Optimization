@@ -13,13 +13,14 @@ Supported scenario types:
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional
+from datetime import date
+from typing import Any, Dict, List, Optional, Tuple
 
 import pandas as pd
 
 from .config import PlanningConfig
 from .metrics import compute_available_field_hours
-from .model import PlanningDataset
+from .model import PlanningDataset, get_active_assignments_on
 
 
 @dataclass
@@ -31,7 +32,7 @@ class ScenarioSpec:
     end_date: Optional[str] = None
     selected_reps: List[str] = field(default_factory=list)
     team_id: Optional[str] = None
-    new_joiner_count: int = 0
+    new_joiner_count: int = 1
     ramp_factor: float = 0.50
     ramp_curve: List[float] = field(default_factory=lambda: [0.25, 0.50, 0.75, 1.00])
     locked_hcps: List[str] = field(default_factory=list)
@@ -67,7 +68,9 @@ def _clone_baseline_rows(dataset: PlanningDataset, scenario_id: str) -> None:
 
     asgn_b = dataset.fact_assignments[dataset.fact_assignments["scenario_id"] == "BASELINE"].copy()
     asgn_b["scenario_id"] = scenario_id
+    asgn_b["assignment_id"] = scenario_id + "_BASE_" + asgn_b["assignment_id"].astype(str)
     dataset.fact_assignments = pd.concat([dataset.fact_assignments, asgn_b], ignore_index=True)
+    dataset.fact_assignments["effective_to"] = dataset.fact_assignments["effective_to"].astype("object")
 
 
 def _vacate_reps(
@@ -91,39 +94,29 @@ def _vacate_reps(
     dataset.fact_rep_capacity.loc[cap_mask, "available_field_hours"] = 0.0
     dataset.fact_rep_capacity.loc[cap_mask, "fte"] = 0.0
 
-    # 2. Close active assignment intervals at effective_date (exclusive) and insert UNASSIGNED rows
+    # Split each affected interval into original, vacancy and return segments.
     asgn = dataset.fact_assignments.copy()
-    mask_s = (asgn["scenario_id"] == scenario_id) & (asgn["rep_id"].isin(rep_ids))
     new_rows = []
-    for idx, row in asgn[mask_s].iterrows():
-        st = pd.Timestamp(row["effective_from"])
-        en = pd.Timestamp("2200-12-31") if pd.isna(row["effective_to"]) else pd.Timestamp(row["effective_to"])
-        if st <= eff_ts < en:
-            vacated_hcps.append(row["hcp_id"])
-            if st == eff_ts:
-                # Boundary case: vacancy starts exactly on effective_from -> no zero-length active interval
-                asgn.loc[idx, "rep_id"] = "UNASSIGNED"
-                asgn.loc[idx, "change_reason"] = event_type
-                asgn.loc[idx, "is_forced"] = True
-            else:
-                asgn.loc[idx, "effective_to"] = eff_ts.strftime("%Y-%m-%d")
-                new_rows.append(
-                    {
-                        "assignment_id": f"{scenario_id}_U_{len(new_rows)+1:05d}",
-                        "scenario_id": scenario_id,
-                        "hcp_id": row["hcp_id"],
-                        "team_id": row["team_id"],
-                        "rep_id": "UNASSIGNED",
-                        "territory_id": row["territory_id"],
-                        "effective_from": eff_ts.strftime("%Y-%m-%d"),
-                        "effective_to": end_date if end_date else pd.NA,
-                        "is_primary": True,
-                        "is_locked": bool(row.get("is_locked", False)),
-                        "change_reason": event_type,
-                        "is_forced": True,
-                        "last_contact_date": row.get("last_contact_date", ""),
-                    }
-                )
+    affected = asgn[(asgn.scenario_id == scenario_id) & asgn.rep_id.isin(rep_ids)]
+    for idx, row in affected.iterrows():
+        start = pd.Timestamp(row.effective_from)
+        stop = pd.Timestamp(row.effective_to) if pd.notna(row.effective_to) else pd.Timestamp.max
+        vacancy_start = max(start, eff_ts)
+        vacancy_end = min(stop, pd.Timestamp(end_date)) if end_date else stop
+        if vacancy_start >= vacancy_end:
+            continue
+        vacated_hcps.append(row.hcp_id)
+        vacancy = dict(row, rep_id="UNASSIGNED", is_forced=True, change_reason=event_type,
+                       effective_from=vacancy_start.date().isoformat(),
+                       effective_to=end_date if vacancy_end < stop else row.effective_to)
+        if start < vacancy_start:
+            asgn.at[idx, "effective_to"] = vacancy["effective_from"]
+            new_rows.append(dict(vacancy, assignment_id=f"{row.assignment_id}_VAC"))
+        else:
+            asgn.loc[idx] = vacancy
+        if vacancy_end < stop:
+            new_rows.append(dict(row, assignment_id=f"{row.assignment_id}_RETURN",
+                                 effective_from=end_date, change_reason="RETURN_FROM_VACANCY"))
     if new_rows:
         asgn = pd.concat([asgn, pd.DataFrame(new_rows)], ignore_index=True)
     dataset.fact_assignments = asgn
@@ -231,6 +224,30 @@ def apply_scenario(
 ) -> Tuple[PlanningDataset, Dict[str, Any]]:
     """Return an isolated PlanningDataset clone with the scenario applied (baseline untouched)."""
     cfg = config or PlanningConfig()
+    if spec.scenario_id.upper() == "BASELINE":
+        raise ValueError("The baseline is immutable.")
+    start = date.fromisoformat(spec.effective_date)
+    if start.isoformat() != spec.effective_date or not 1678 <= start.year < 2200:
+        raise ValueError("Use a planning date in YYYY-MM-DD format before 2200.")
+    if spec.end_date is not None:
+        end = date.fromisoformat(spec.end_date)
+        if spec.scenario_type.upper() != "TEMPORARY_VACANCY" or end <= start or end.isoformat() != spec.end_date or end.year >= 2200:
+            raise ValueError("Only a temporary vacancy can have a return date, after its start and before 2200.")
+    if spec.scenario_type.upper() == "TEMPORARY_VACANCY" and not spec.end_date:
+        raise ValueError("A temporary vacancy needs a return date.")
+    if not set(spec.selected_reps).issubset(baseline.dim_reps.rep_id) or len(set(spec.selected_reps)) != len(spec.selected_reps):
+        raise ValueError("Select distinct, known representatives.")
+    if spec.team_id is not None and spec.team_id not in set(baseline.dim_teams.team_id):
+        raise ValueError("Unknown team.")
+    if not 1 <= spec.new_joiner_count <= 10 or not 0.1 <= spec.ramp_factor <= 1:
+        raise ValueError("Invalid new joiner count or ramp factor.")
+    if not set(spec.locked_hcps + list(spec.boundary_changes)).issubset(baseline.dim_hcps.hcp_id):
+        raise ValueError("Unknown provider.")
+    if not set(spec.boundary_changes.values()).issubset(baseline.dim_territories.territory_id):
+        raise ValueError("Unknown territory.")
+    active = get_active_assignments_on(baseline.fact_assignments, spec.effective_date)
+    if active.empty:
+        raise ValueError("No baseline assignments exist on the selected date.")
     ds = baseline.clone()
     sid = spec.scenario_id
     _clone_baseline_rows(ds, sid)
@@ -264,7 +281,7 @@ def apply_scenario(
             top_reps = b_asgn["rep_id"].value_counts().index.tolist()
             reps_to_vacate = [r for r in top_reps if r in pain_reps][:3]
         elif not reps_to_vacate:
-            reps_to_vacate = ds.dim_reps["rep_id"].head(2).tolist()
+            raise ValueError("Select at least one representative.")
 
         vacated_hcps = _vacate_reps(
             ds,
@@ -280,7 +297,7 @@ def apply_scenario(
 
     elif stype == "NEW_JOINER":
         target_team = spec.team_id or "PAIN-1"
-        n_new = max(1, spec.new_joiner_count)
+        n_new = spec.new_joiner_count
         new_ids = [f"RN{sid[-3:]}{i+1:02d}" for i in range(n_new)]
         # Pick representative coordinates from target team
         team_reps = ds.dim_reps[ds.dim_reps["team_id"] == target_team]
@@ -363,13 +380,18 @@ def apply_scenario(
             & (ds.fact_assignments["team_id"].isin(["OTC-1", "OTC GEN", "Vertex"]))
         ].copy()
 
-        # Select donor reps explicitly from OTC-1 and OTC GEN (never double-counted)
-        otc1_reps = pre_cap[pre_cap["team_id"] == "OTC-1"].sort_values("rep_id")["rep_id"].tolist()
-        otcg_reps = pre_cap[pre_cap["team_id"] == "OTC GEN"].sort_values("rep_id")["rep_id"].tolist()
-        n_r1 = min(spec.vertex_reps_from_otc1, max(0, len(otc1_reps) - 1))
-        n_r2 = min(spec.vertex_reps_from_otc_gen, max(0, len(otcg_reps) - 1))
-        moved_reps_otc1 = otc1_reps[:n_r1]
-        moved_reps_otcg = otcg_reps[:n_r2]
+        # A lock protects both the owner and the provider's team.
+        active = get_active_assignments_on(pre_asgn, spec.effective_date, sid)
+        locked = active[active.is_locked.fillna(False)]
+        def donors(team, requested):
+            pool = pre_cap[(pre_cap.team_id == team) & pre_cap.is_active]
+            free = pool[~pool.rep_id.isin(locked.rep_id)]
+            if requested < 0 or requested >= len(pool) or requested > len(free):
+                raise ValueError(f"Cannot transfer {requested} reps from {team} while preserving locks and donor coverage.")
+            return sorted(free.rep_id)[:requested]
+
+        moved_reps_otc1 = donors("OTC-1", spec.vertex_reps_from_otc1)
+        moved_reps_otcg = donors("OTC GEN", spec.vertex_reps_from_otc_gen)
         moved_reps = moved_reps_otc1 + moved_reps_otcg
 
         # Move rep team & capacity strictly once from donor team to Vertex
@@ -378,20 +400,18 @@ def apply_scenario(
         )
         ds.fact_rep_capacity.loc[cap_mask, "team_id"] = "Vertex"
 
-        # Select donor HCPs eligible for Vertex from OTC-1 and OTC GEN (preserving unlocked first)
-        eligible_vertex_hcps = ds.dim_hcps[ds.dim_hcps["eligible_for_vertex"].fillna(False)]
-        otc1_hcp_pool = (
-            eligible_vertex_hcps[eligible_vertex_hcps["team_id"] == "OTC-1"]
-            .sort_values(["is_locked", "hcp_id"], ascending=[True, True])["hcp_id"]
-            .tolist()
-        )
-        otcg_hcp_pool = (
-            eligible_vertex_hcps[eligible_vertex_hcps["team_id"] == "OTC GEN"]
-            .sort_values(["is_locked", "hcp_id"], ascending=[True, True])["hcp_id"]
-            .tolist()
-        )
-        moved_hcps_otc1 = otc1_hcp_pool[: min(spec.vertex_hcps_from_otc1, max(0, len(otc1_hcp_pool)))]
-        moved_hcps_otcg = otcg_hcp_pool[: min(spec.vertex_hcps_from_otc_gen, max(0, len(otcg_hcp_pool)))]
+        eligible = ds.dim_hcps.loc[ds.dim_hcps.eligible_for_vertex.fillna(False), "hcp_id"]
+        def providers(team, requested):
+            pool = active[active.team_id == team]
+            free = pool[pool.hcp_id.isin(eligible) & ~pool.hcp_id.isin(locked.hcp_id)]
+            if requested < 0 or requested >= len(pool) or requested > len(free):
+                raise ValueError(f"Cannot transfer {requested} providers from {team} while preserving locks and donor coverage.")
+            return sorted(free.hcp_id)[:requested]
+
+        moved_hcps_otc1 = providers("OTC-1", spec.vertex_hcps_from_otc1)
+        moved_hcps_otcg = providers("OTC GEN", spec.vertex_hcps_from_otc_gen)
+        if not moved_reps and (moved_hcps_otc1 or moved_hcps_otcg):
+            raise ValueError("Transfer representatives to cover Vertex providers.")
         moved_hcps = moved_hcps_otc1 + moved_hcps_otcg
 
         # Close old donor team primary intervals cleanly at effective_date and open Vertex intervals
@@ -479,6 +499,8 @@ def apply_scenario(
             post_asgn=post_asgn,
             eval_date=spec.effective_date,
         )
+        if not reconciliation["conserved"]:
+            raise ValueError("Vertex transfer failed staffing or coverage checks.")
         info["moved_reps_otc1"] = moved_reps_otc1
         info["moved_reps_otc_gen"] = moved_reps_otcg
         info["moved_hcps_otc1_count"] = len(moved_hcps_otc1)
@@ -500,13 +522,18 @@ def apply_scenario(
             sample_hcps = ds.dim_hcps[ds.dim_hcps["territory_id"] == src_terr]["hcp_id"].head(6).tolist()
             changes = {h: dst_terr for h in sample_hcps}
 
-        asgn_mask = (ds.fact_assignments["scenario_id"] == sid) & (
-            ds.fact_assignments["hcp_id"].isin(changes.keys())
-        )
-        for idx, row in ds.fact_assignments[asgn_mask].iterrows():
-            new_t = changes[row["hcp_id"]]
-            ds.fact_assignments.loc[idx, "territory_id"] = new_t
-            ds.fact_assignments.loc[idx, "change_reason"] = "BOUNDARY_CHANGE"
+        ledger = ds.fact_assignments
+        active = get_active_assignments_on(ledger, spec.effective_date, sid)
+        new_rows = []
+        for idx, row in active[active.hcp_id.isin(changes)].iterrows():
+            updated = dict(row, territory_id=changes[row.hcp_id], change_reason="BOUNDARY_CHANGE")
+            if pd.Timestamp(row.effective_from) == pd.Timestamp(spec.effective_date):
+                ledger.loc[idx] = updated
+            else:
+                ledger.at[idx, "effective_to"] = spec.effective_date
+                new_rows.append(dict(updated, assignment_id=f"{row.assignment_id}_MOVE", effective_from=spec.effective_date))
+        if new_rows:
+            ds.fact_assignments = pd.concat([ledger, pd.DataFrame(new_rows)], ignore_index=True)
         info["boundary_changes"] = changes
 
     else:

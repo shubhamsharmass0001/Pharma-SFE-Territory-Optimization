@@ -50,6 +50,13 @@ def validate_sfe_v1_frames(territories_df: pd.DataFrame, period_df: pd.DataFrame
     if orphans:
         errors.append(f"Orphan territory_id values in territory_period.csv: {sorted(orphans)[:5]}")
 
+    sales = pd.to_numeric(period_df["sales"], errors="coerce")
+    if sales.isna().any() or not sales.between(0, 1e12).all():
+        errors.append("Sales must be numeric, present and between 0 and 1 trillion")
+    if "currency" in period_df:
+        codes = period_df.currency.astype("string").str.upper().str.strip()
+        if codes.nunique() != 1 or not codes.str.fullmatch("[A-Z]{3}", na=False).all():
+            errors.append("Expected one currency for all rows")
     # ISO quarter-start check
     q_dates = pd.to_datetime(period_df["quarter_start"], errors="coerce")
     if q_dates.isna().any():
@@ -60,6 +67,8 @@ def validate_sfe_v1_frames(territories_df: pd.DataFrame, period_df: pd.DataFrame
     a_dates = pd.to_datetime(period_df["as_of_date"], errors="coerce")
     if a_dates.isna().any():
         errors.append("Invalid date values in territory_period.as_of_date")
+    elif (a_dates > q_dates).any():
+        errors.append("Planning cutoff is after quarter start")
 
     return {
         "valid": len(errors) == 0,
@@ -88,6 +97,16 @@ def export_sfe_v1(
     terr_out = terr_out.sort_values("territory_id").reset_index(drop=True)
 
     tp = dataset.fact_territory_period.copy()
+    synthetic = dataset.metadata.get("is_synthetic")
+    currency = dataset.metadata.get("currency")
+    if "currency" in tp:
+        codes = tp.currency.astype("string").str.strip().str.upper()
+        if codes.nunique() != 1 or not codes.str.fullmatch("[A-Z]{3}", na=False).all():
+            raise ValueError("Use one currency per export.")
+        if currency and currency != codes.iloc[0]:
+            raise ValueError("Row currency conflicts with dataset metadata.")
+        currency = codes.iloc[0]
+    currency = currency or cfg.currency
     tp_out = tp[SFE_V1_PERIOD_COLS].copy()
     tp_out["territory_id"] = tp_out["territory_id"].astype(str)
     tp_out["quarter_start"] = pd.to_datetime(tp_out["quarter_start"]).dt.strftime("%Y-%m-%d")
@@ -118,12 +137,12 @@ def export_sfe_v1(
         "exported_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "scenario_id": scenario_id,
         "is_baseline_only": scenario_id == "BASELINE",
-        "seed": dataset.metadata.get("seed", cfg.seed),
-        "currency": dataset.metadata.get("currency", cfg.currency),
+        "seed": dataset.metadata.get("seed", cfg.seed if synthetic else None),
+        "currency": currency,
         "units": {
-            "sales": dataset.metadata.get("currency", cfg.currency),
-            "assigned_target": dataset.metadata.get("currency", cfg.currency),
-            "market_potential": dataset.metadata.get("currency", cfg.currency),
+            "sales": currency,
+            "assigned_target": currency,
+            "market_potential": currency,
             "capacity_hours": "hours_per_quarter",
             "planned_workload_hours": "hours_per_quarter",
             "competition_index": "ratio_0_to_1",
@@ -132,14 +151,14 @@ def export_sfe_v1(
             "quarter_start_min": str(tp_out["quarter_start"].min()),
             "quarter_start_max": str(tp_out["quarter_start"].max()),
             "n_quarters": int(tp_out["quarter_start"].nunique()),
-            "raw_source_coverage": dataset.metadata.get("raw_date_range", "2023-01-01 .. 2024-12-01"),
+            "raw_source_coverage": dataset.metadata.get("raw_date_range"),
         },
-        "sources": {
+        "sources": dataset.metadata.get("sources", {
             "observed_raw_synthetic": "Data/raw/*.csv (2023–2024 monthly sales/calls)",
             "simulated_backtest_history": "2021–2022 deterministic synthetic extension (fixed seed)",
-        },
+        } if synthetic else {}),
         "simulation_flags": {
-            "is_synthetic": True,
+            "is_synthetic": synthetic,
             "assigned_target_simulated": False,
             "optimized_workload_is_history": False,
             "as_of_date_semantics": "Planning inputs available on or before as_of_date; realized sales available after quarter close",

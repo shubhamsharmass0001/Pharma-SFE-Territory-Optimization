@@ -22,7 +22,7 @@ from sklearn.cluster import KMeans
 
 from .config import OPTIMIZER_PRESETS, PlanningConfig
 from .metrics import estimate_hcp_travel_hours
-from .model import PlanningDataset
+from .model import PlanningDataset, capacity_on, get_active_assignments_on
 
 
 def verify_assignment_feasibility(
@@ -54,6 +54,14 @@ def verify_assignment_feasibility(
     dups = assignments[assignments.duplicated(subset=["hcp_id", "team_id"], keep=False)]
     if not dups.empty:
         violations.append(f"Duplicate primary owners for {dups['hcp_id'].nunique()} HCP-team pairs")
+
+    eligible = hcps[hcps["is_eligible"].fillna(True)] if "is_eligible" in hcps else hcps
+    missing = set(eligible.hcp_id) - set(assignments.hcp_id)
+    if missing:
+        violations.append(f"Missing active assignment records for {len(missing)} providers")
+    missing_locks = set(locked_owners) - set(zip(assignments.hcp_id, assignments.team_id))
+    if missing_locks:
+        violations.append(f"Missing {len(missing_locks)} locked provider-team pairs")
 
     # 2. Check active rep, team eligibility, and locked owners
     rep_wl: Dict[str, float] = {r: 0.0 for r in active_reps}
@@ -121,13 +129,12 @@ def _apply_assignment_solution(
     solution_map: Dict[str, str],  # hcp_id -> rep_id (or "UNASSIGNED")
     effective_date: str,
     reason_code: str,
-    baseline_owner_map: Dict[Tuple[str, str], str],
 ) -> None:
     """Write optimized assignment ledger rows cleanly using half-open [effective_from, effective_to)."""
     eff_ts = pd.Timestamp(effective_date)
     asgn = dataset.fact_assignments.copy()
     new_rows = []
-    rep_terr = dataset.dim_reps.set_index("rep_id")["territory_id"].to_dict()
+    asgn["effective_to"] = asgn["effective_to"].astype("object")
 
     for idx, row in asgn[(asgn["scenario_id"] == scenario_id) & (asgn["team_id"] == team_id)].iterrows():
         hid = row["hcp_id"]
@@ -140,9 +147,8 @@ def _apply_assignment_solution(
         new_rep = solution_map[hid]
         if str(row["rep_id"]) == str(new_rep):
             continue
+        # Changing an owner does not redraw the provider's territory.
         new_terr = row["territory_id"]
-        if new_rep != "UNASSIGNED" and new_rep in rep_terr:
-            new_terr = rep_terr[new_rep]
         is_forced = str(row["rep_id"]) in ("", "UNASSIGNED") or bool(row.get("is_forced", False))
         if st == eff_ts:
             asgn.loc[idx, "rep_id"] = new_rep
@@ -153,14 +159,14 @@ def _apply_assignment_solution(
             asgn.loc[idx, "effective_to"] = eff_ts.strftime("%Y-%m-%d")
             new_rows.append(
                 {
-                    "assignment_id": f"{scenario_id}_OPT_{len(new_rows)+1:05d}",
+                    "assignment_id": f"{row['assignment_id']}_OPT_{effective_date}",
                     "scenario_id": scenario_id,
                     "hcp_id": hid,
                     "team_id": team_id,
                     "rep_id": new_rep,
                     "territory_id": new_terr,
                     "effective_from": eff_ts.strftime("%Y-%m-%d"),
-                    "effective_to": pd.NA,
+                    "effective_to": row["effective_to"],
                     "is_primary": True,
                     "is_locked": bool(row.get("is_locked", False)),
                     "change_reason": reason_code,
@@ -178,19 +184,16 @@ def run_kmeans_benchmark(
     scenario_id: str,
     team_id: str,
     seed: int = 42,
+    effective_date: str = "2025-01-01",
 ) -> Dict[str, Any]:
     """Geographic K-Means clustering benchmark (shows why clusters alone cannot enforce capacity)."""
-    cap = dataset.fact_rep_capacity[
-        (dataset.fact_rep_capacity["scenario_id"] == scenario_id)
-        & (dataset.fact_rep_capacity["team_id"] == team_id)
-        & (dataset.fact_rep_capacity["is_active"].fillna(True))
-        & (dataset.fact_rep_capacity["available_field_hours"] > 0)
-    ]
-    asgn = dataset.fact_assignments[
-        (dataset.fact_assignments["scenario_id"] == scenario_id)
-        & (dataset.fact_assignments["team_id"] == team_id)
-        & (dataset.fact_assignments["effective_to"].isna())
-    ]
+    capacity = capacity_on(dataset, scenario_id, effective_date)
+    cap = capacity[
+        (capacity.team_id == team_id) & capacity.is_active.fillna(True)
+        & (capacity.available_field_hours > 0)
+    ].sort_values("rep_id").reset_index(drop=True)
+    active = get_active_assignments_on(dataset.fact_assignments, effective_date, scenario_id)
+    asgn = active[active.team_id == team_id].sort_values("hcp_id").reset_index(drop=True)
     if cap.empty or asgn.empty:
         return {"status": "SKIPPED", "reason": "No active reps or HCPs", "cluster_sizes": []}
 
@@ -224,19 +227,17 @@ def optimize_team_greedy(
     effective_date: str = "2025-01-01",
 ) -> Tuple[Dict[str, str], Dict[str, Any]]:
     """Simple nearest-eligible / greedy capacity baseline under the same staffing shock."""
-    cap = dataset.fact_rep_capacity[
-        (dataset.fact_rep_capacity["scenario_id"] == scenario_id)
-        & (dataset.fact_rep_capacity["team_id"] == team_id)
-        & (dataset.fact_rep_capacity["is_active"].fillna(True))
-        & (dataset.fact_rep_capacity["available_field_hours"] > 0)
-    ].sort_values("rep_id")
-    asgn = dataset.fact_assignments[
-        (dataset.fact_assignments["scenario_id"] == scenario_id)
-        & (dataset.fact_assignments["team_id"] == team_id)
-        & (dataset.fact_assignments["effective_to"].isna())
-    ].copy()
-    if cap.empty or asgn.empty:
-        return {}, {"status": "NO_DATA", "unserved": len(asgn)}
+    capacity = capacity_on(dataset, scenario_id, effective_date)
+    cap = capacity[
+        (capacity.team_id == team_id) & capacity.is_active.fillna(True)
+        & (capacity.available_field_hours > 0)
+    ].sort_values("rep_id").reset_index(drop=True)
+    active = get_active_assignments_on(dataset.fact_assignments, effective_date, scenario_id)
+    asgn = active[active.team_id == team_id].sort_values("hcp_id").reset_index(drop=True)
+    if asgn.empty:
+        return {}, {"status": "EMPTY_TEAM", "unserved": 0}
+    if cap.empty:
+        return dict.fromkeys(asgn.hcp_id, "UNASSIGNED"), {"status": "NO_CAPACITY", "unserved": len(asgn)}
 
     reps = dataset.dim_reps.set_index("rep_id")
     hcps = dataset.dim_hcps.set_index("hcp_id")
@@ -322,22 +323,13 @@ def optimize_team_cpsat(
     if custom_weights:
         weights.update(custom_weights)
 
-    cap = dataset.fact_rep_capacity[
-        (dataset.fact_rep_capacity["scenario_id"] == scenario_id)
-        & (dataset.fact_rep_capacity["team_id"] == team_id)
-        & (dataset.fact_rep_capacity["is_active"].fillna(True))
-        & (dataset.fact_rep_capacity["available_field_hours"] > 0)
+    capacity = capacity_on(dataset, scenario_id, effective_date)
+    cap = capacity[
+        (capacity.team_id == team_id) & capacity.is_active.fillna(True)
+        & (capacity.available_field_hours > 0)
     ].sort_values("rep_id").reset_index(drop=True)
-
-    eff_ts = pd.Timestamp(effective_date)
-    asgn_all = dataset.fact_assignments[
-        (dataset.fact_assignments["scenario_id"] == scenario_id)
-        & (dataset.fact_assignments["team_id"] == team_id)
-    ].copy()
-    st = pd.to_datetime(asgn_all["effective_from"])
-    en = pd.to_datetime(asgn_all["effective_to"].fillna("2200-12-31"))
-    asgn = asgn_all[(st <= eff_ts) & (en > eff_ts)].drop_duplicates(subset=["hcp_id"]).sort_values("hcp_id").reset_index(drop=True)
-
+    active = get_active_assignments_on(dataset.fact_assignments, effective_date, scenario_id)
+    asgn = active[active.team_id == team_id].sort_values("hcp_id").reset_index(drop=True)
     if asgn.empty:
         return {}, {"team_id": team_id, "status": "EMPTY_TEAM", "feasible": True, "unserved": 0}
 
@@ -558,10 +550,8 @@ def optimize_scenario(
     ds = dataset.clone()
 
     # Baseline owner map for move penalties & verification
-    b_asgn = ds.fact_assignments[
-        (ds.fact_assignments["scenario_id"] == "BASELINE")
-        & (ds.fact_assignments["effective_to"].isna())
-    ]
+    b_asgn = get_active_assignments_on(ds.fact_assignments, effective_date)
+    initial = get_active_assignments_on(ds.fact_assignments, effective_date, scenario_id)
     baseline_owner_map = {
         (row["hcp_id"], row["team_id"]): str(row["rep_id"]) for _, row in b_asgn.iterrows()
     }
@@ -573,11 +563,10 @@ def optimize_scenario(
 
     team_reports = []
     kmeans_reports = []
-    all_solutions: List[Tuple[str, Dict[str, str]]] = []
     any_infeasible = False
 
     for t in scen_teams:
-        kmeans_reports.append(run_kmeans_benchmark(ds, scenario_id, t, seed=cfg.seed))
+        kmeans_reports.append(run_kmeans_benchmark(ds, scenario_id, t, seed=cfg.seed, effective_date=effective_date))
         if method.lower() == "greedy":
             sol, rep = optimize_team_greedy(ds, scenario_id, t, cfg, effective_date=effective_date)
         else:
@@ -591,7 +580,7 @@ def optimize_scenario(
                 effective_date=effective_date,
                 baseline_owner_map=baseline_owner_map,
             )
-            if not rep.get("feasible", False) and not allow_unserved_fallback:
+            if not rep.get("feasible", False):
                 any_infeasible = True
         team_reports.append(rep)
         if sol:
@@ -601,23 +590,19 @@ def optimize_scenario(
                 else ("OPT_GREEDY" if method.lower() == "greedy" else f"OPT_CPSAT_{preset.upper()}")
             )
             _apply_assignment_solution(
-                ds, scenario_id, t, sol, effective_date, reason, baseline_owner_map
+                ds, scenario_id, t, sol, effective_date, reason
             )
-            all_solutions.append((t, sol))
 
     # Independent post-solve verification
-    eff_ts = pd.Timestamp(effective_date)
-    final_asgn = ds.fact_assignments[ds.fact_assignments["scenario_id"] == scenario_id].copy()
-    st = pd.to_datetime(final_asgn["effective_from"])
-    en = pd.to_datetime(final_asgn["effective_to"].fillna("2200-12-31"))
-    active_final = final_asgn[(st <= eff_ts) & (en > eff_ts)]
-    scen_cap = ds.fact_rep_capacity[ds.fact_rep_capacity["scenario_id"] == scenario_id]
-    # Build locked map for active scenario rows
-    locked_map = {
-        (row["hcp_id"], row["team_id"]): baseline_owner_map.get((row["hcp_id"], row["team_id"]), str(row["rep_id"]))
-        for _, row in active_final[active_final["is_locked"].fillna(False)].iterrows()
-        if str(row["rep_id"]) not in ("", "UNASSIGNED")
-    }
+    final_asgn = ds.fact_assignments[ds.fact_assignments.scenario_id == scenario_id]
+    active_final = get_active_assignments_on(final_asgn, effective_date, scenario_id)
+    scen_cap = capacity_on(ds, scenario_id, effective_date)
+    # Derive obligations from the inputs, including locks on now-vacant owners.
+    locked_map = {}
+    for source in (b_asgn, initial):
+        for row in source[source.is_locked.fillna(False)].itertuples():
+            pair = (row.hcp_id, row.team_id)
+            locked_map[pair] = baseline_owner_map.get(pair, row.rep_id)
     verification = verify_assignment_feasibility(
         assignments=active_final,
         rep_capacity=scen_cap,
@@ -628,6 +613,10 @@ def optimize_scenario(
         require_full_coverage=not allow_unserved_fallback,
     )
 
+    if final_asgn.assignment_id.duplicated().any():
+        verification["violations"].append("Duplicate assignment IDs in scenario history")
+    verification["violation_count"] = len(verification["violations"])
+    verification["feasible"] = verification["feasible"] and not verification["violations"]
     return ds, {
         "scenario_id": scenario_id,
         "method": method,
@@ -638,3 +627,10 @@ def optimize_scenario(
         "kmeans_benchmarks": kmeans_reports,
         "independent_verification": verification,
     }
+
+
+def plan_verified(report: Dict[str, Any]) -> bool:
+    """Release a plan only after both solving and independent verification succeed."""
+    return report.get("overall_status") == "FEASIBLE" and report.get(
+        "independent_verification", {}
+    ).get("feasible") is True

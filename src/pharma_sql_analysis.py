@@ -8,9 +8,10 @@ Outputs one CSV per module → Tableau ready
 import duckdb
 import pandas as pd
 import os
+from pathlib import Path
 
-DATA_DIR   = "/home/claude/pharma_data"
-OUTPUT_DIR = "/home/claude/pharma_analysis"
+DATA_DIR   = Path(os.environ.get("SFE_LEGACY_DIR", Path(__file__).resolve().parents[1] / "outputs")) / "pharma_data"
+OUTPUT_DIR = DATA_DIR.parent / "pharma_analysis"
 os.makedirs(OUTPUT_DIR, exist_ok=True)
 
 con = duckdb.connect()
@@ -430,7 +431,7 @@ print("\nGenerating Executive KPI Summary...")
 
 q_kpi = """
 SELECT
-    ROUND(SUM(revenue_usd), 0)                                          AS total_revenue_2024,
+    ROUND(SUM(CASE WHEN year=2024 THEN revenue_usd END), 0)             AS total_revenue_2024,
     ROUND(SUM(CASE WHEN year=2023 THEN revenue_usd END), 0)             AS total_revenue_2023,
     ROUND((SUM(CASE WHEN year=2024 THEN revenue_usd END) -
            SUM(CASE WHEN year=2023 THEN revenue_usd END)) /

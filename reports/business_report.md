@@ -15,7 +15,7 @@
 | `sfe_v1` export horizon | `2021-01-01 .. 2024-10-01` (16 quarters; 800 rows; `assigned_target` 100% null) |
 | Sales reconciliation | **PASS** — `\$14,272,686.32` exact across raw, `fact_sales`, and SQL views (`delta = 0.00`) |
 | Baseline overlapping primary owners | `0` |
-| Acceptance & integration tests | **15/15 PASSED** (`pytest -v`) |
+| Acceptance & integration tests | **42/42 PASSED** (`pytest -v`) |
 
 ---
 
@@ -45,9 +45,9 @@
 | Baseline (pre-shock) | 100.0% | 0.6809 | 57.03 | 2,118.65 | 0.0% (0/100) | 0 / 0 | Yes |
 | Unoptimized Shock | 93.0% | 0.6959 | 57.67 | 2,017.18 | — *(35 unassigned, 54 missed R4 visits)* | — | No |
 | Greedy Capacity | 100.0% | **0.5537** | **46.88** | **1,896.19** | 39.0% (39/100) | 9 / 30 | **PASS** |
-| OR-Tools `low_disruption` (4s) | 100.0% | 0.6943 | 65.91 | 2,066.50 | **9.0% (9/100)** | **9 / 0** | **PASS** |
-| OR-Tools `balanced` (4s) | 100.0% | 0.6516 | 48.89 | 1,899.55 | **22.0% (22/100)** | 9 / 13 | **PASS** |
-| OR-Tools `workload_first` (4s) | 100.0% | **0.9294** *(worse)* | 79.81 | — | 35.0% (35/100) | — | **PASS (non-optimal)** |
+| OR-Tools `low_disruption` (4s) | 100.0% | 0.3868 | 32.02 | 2,038.48 | 20.0% (20/100) | 9 / 11 | **PASS** |
+| OR-Tools `balanced` (4s) | 100.0% | 0.6662 | 49.02 | 1,857.54 | 22.0% (22/100) | 9 / 13 | **PASS** |
+| OR-Tools `workload_first` (4s) | 100.0% | 0.7628 | 52.21 | 1,878.69 | 40.0% (40/100) | 9 / 31 | **PASS** |
 
 ---
 
@@ -56,8 +56,8 @@
 | Team | Pre Reps | Post Reps | Pre Capacity (hrs) | Post Capacity (hrs) | Pre HCPs | Post HCPs |
 |---|---:|---:|---:|---:|---:|---:|
 | OTC-1 | 27 | 23 | 10,653.65 | 9,045.00 | 167 | 142 |
-| OTC GEN | 26 | 22 | 10,175.25 | 8,629.15 | 166 | 141 |
-| Vertex | 0 | 8 | 0.00 | 3,154.75 | 0 | 50 |
+| OTC GEN | 26 | 22 | 10,175.25 | 8,610.05 | 166 | 141 |
+| Vertex | 0 | 8 | 0.00 | 3,173.85 | 0 | 50 |
 | **Total** | **53** | **53** | **20,828.90** | **20,828.90** | **333** | **333** |
 
 - **Conservation Check:** `PASS` (`conserved = true`, `duplicate_rep_team_capacity_count = 0`, `donor_teams_retain_coverage = true`).
@@ -66,7 +66,7 @@
 
 ## 5. Honest Limitations & Negative Findings
 
-1. **Non-convergent `workload_first` CP-SAT run at 4s time limit:** Under a 4-second cap, `workload_first` returned a feasible *but suboptimal* incumbent with `CV = 0.9294` — worse than baseline (`0.6809`), `balanced` (`0.6516`), and `greedy` (`0.5537`). All CP-SAT runs report `is_proven_optimal = false` with explicit `best_bound`. Higher time limits or warm-starting from the greedy solution would improve convergence.
+1. The four-second limit per team produced feasible solutions. Results can vary by run. The workload-first plan had a higher workload CV than greedy in this run.
 2. **Planar travel approximation:** Travel uses Euclidean distance × 1.25 detour factor over fictional coordinates (NOT real road routing or observed telematics). Observed travel is unavailable and explicitly flagged as null.
 3. **Low synthetic absolute utilization:** Because the bundled demo keeps `500 HCPs / 80 reps` (`~6.25 HCPs/rep`), absolute quarterly utilization averages `~9.0%`. Real field forces typically call on 100–250 target HCPs per rep. We intentionally did **not** distort the data to manufacture overload alarms.
 4. **Censored first visits:** Post-reassignment first visits inside future planning quarters are marked `censored` until actual post-change visit logs arrive.
@@ -75,7 +75,6 @@
 
 ## 6. Recommendation
 
-For an immediate attrition shock like **PAIN-1 (`R063`, `R022`, `R027`)**:
-- Adopt **OR-Tools `low_disruption`** (or **`balanced`** if reducing the `p90–p10` gap matters more than zero avoidable moves).
-- Compared to the Greedy baseline (`39.0%` R4 disruption, `30` avoidable moves), **`balanced`** saves **17 avoidable R4 moves** while keeping nearly identical estimated travel (`1,899.55` vs `1,896.19 hrs`) and cutting `OTC GEN` CV from `0.641` to `0.204`. **`low_disruption`** eliminates **all avoidable R4 moves** (`9.0%` disruption = strictly forced moves from departed reps).
-- Execute `reports/scen_pain1_attr_handovers.csv` using `docs/R4_handover_SOP.md` with immediate temporary cover (`T0 + 2` days) because all 3 departed reps are flagged `ABSENT_UNAVAILABLE`.
+In this simulation, the low-disruption preset affected 19 fewer R4 relationships than greedy and reduced workload CV from 0.5537 to 0.3868. It required 142.29 more estimated travel hours. The balanced preset required 180.94 fewer travel hours than low-disruption, with two additional R4 relationships affected.
+
+Review the [balanced handover checklist](scen_pain1_attr_handovers.csv) against the [example procedure](../docs/R4_handover_SOP.md). A staffing plan must pass independent verification before the checklist is released.

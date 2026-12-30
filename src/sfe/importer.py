@@ -80,7 +80,7 @@ CANONICAL_SCHEMAS: Dict[str, Dict[str, Any]] = {
         "required": ["territory_id", "quarter_start", "sales", "as_of_date"],
         "optional": [
             "assigned_target", "market_potential", "capacity_hours",
-            "planned_workload_hours", "competition_index",
+            "planned_workload_hours", "competition_index", "currency",
         ],
         "numeric_ranges": {
             "sales": (0.0, 1e12),
@@ -165,7 +165,7 @@ def propose_column_mapping(df: pd.DataFrame, table_type: str, fuzzy_threshold: f
             canon = next(c for c in canonical_cols if c.lower() == low)
             exact[col] = canon
             claimed_canon.add(canon)
-        elif low in alias_lookup and alias_lookup[low] not in claimed_canon:
+        elif low in alias_lookup:
             canon = alias_lookup[low]
             alias_m[col] = canon
             claimed_canon.add(canon)
@@ -219,24 +219,31 @@ def validate_and_clean(
     if table_type not in CANONICAL_SCHEMAS:
         raise ValueError(f"Unknown table_type '{table_type}'")
     spec = CANONICAL_SCHEMAS[table_type]
-    renamed = df.rename(columns=column_mapping).copy()
+    renamed = df.rename(columns=column_mapping).reset_index(drop=True)
 
     errors: List[str] = []
     warnings: List[str] = []
 
     missing_req = [c for c in spec["required"] if c not in renamed.columns]
-    if missing_req:
-        errors.append(f"Missing required columns after mapping: {missing_req}")
+    collisions = renamed.columns[renamed.columns.duplicated()].unique().tolist()
+    if missing_req or collisions:
+        if collisions:
+            errors.append(f"Multiple columns map to {collisions}. Keep only one source per field.")
+        if missing_req:
+            errors.append(f"Missing required columns after mapping: {missing_req}")
         return ValidationResult(
             table_type=table_type,
             accepted_df=pd.DataFrame(),
-            rejected_df=df.assign(_reject_reason=f"Missing required columns: {missing_req}"),
+            rejected_df=df.assign(_reject_reason=" ".join(errors)),
             errors=errors,
             warnings=warnings,
             summary={"input_rows": len(df), "accepted_rows": 0, "rejected_rows": len(df)},
         )
 
     reject_reasons: List[List[str]] = [[] for _ in range(len(renamed))]
+
+    for col in set(renamed.columns) & {"territory_id", "rep_id", "hcp_id"}:
+        renamed[col] = renamed[col].astype("string").str.strip().astype(object)
 
     # 1. Required non-null checks
     for col in spec["required"]:
@@ -247,7 +254,13 @@ def validate_and_clean(
     # 2. Numeric ranges
     for col, (lo, hi) in spec.get("numeric_ranges", {}).items():
         if col in renamed.columns:
-            num = pd.to_numeric(renamed[col], errors="coerce")
+            values = renamed[col]
+            if not pd.api.types.is_numeric_dtype(values):
+                # Only strip separators from properly grouped amounts.
+                text = values.astype("string").str.strip()
+                grouped = text.str.fullmatch(r"[+-]?[0-9]{1,3}(?:,[0-9]{3})+(?:[.][0-9]+)?", na=False)
+                values = text.where(~grouped, text.str.replace(",", "", regex=False))
+            num = pd.to_numeric(values, errors="coerce")
             bad_parse = renamed[col].notna() & num.isna()
             out_range = num.notna() & ((num < lo) | (num > hi))
             for i in renamed.index[bad_parse]:
@@ -259,11 +272,29 @@ def validate_and_clean(
     # 3. Date parsing & ISO formatting
     for col in spec.get("date_cols", []):
         if col in renamed.columns:
-            parsed = pd.to_datetime(renamed[col], errors="coerce")
+            parsed = pd.to_datetime(renamed[col], format="mixed", errors="coerce", utc=True)
             bad_dt = renamed[col].notna() & parsed.isna()
             for i in renamed.index[bad_dt]:
                 reject_reasons[renamed.index.get_loc(i)].append(f"Invalid date in '{col}'")
             renamed[col] = parsed.dt.strftime("%Y-%m-%d")
+
+    if table_type == "territory_period":
+        quarters = pd.to_datetime(renamed.quarter_start)
+        cutoff = pd.to_datetime(renamed.as_of_date)
+        for i in renamed.index[quarters.notna() & ~quarters.dt.is_quarter_start]:
+            reject_reasons[i].append("Expected a calendar quarter start")
+        for i in renamed.index[cutoff > quarters]:
+            reject_reasons[i].append("Planning cutoff is after quarter start")
+        if "currency" in renamed:
+            codes = renamed.currency.astype("string").str.strip().str.upper()
+            renamed["currency"] = codes
+            valid = codes.str.fullmatch("[A-Z]{3}", na=False)
+            for i in renamed.index[~valid]:
+                reject_reasons[i].append("Expected a three-letter currency code")
+            if codes[valid].nunique() > 1:
+                errors.append("Separate currencies before importing sales.")
+                for reasons in reject_reasons:
+                    reasons.append(errors[-1])
 
     # 4. Duplicate primary keys
     pk_cols = [c for c in spec["pk"] if c in renamed.columns]

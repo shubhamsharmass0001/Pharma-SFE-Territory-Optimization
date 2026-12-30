@@ -110,6 +110,8 @@ export default function planner({ parentElement, data: d, setStateValue }) {
     TERRITORY_REDISTRIBUTION: 'Territory redistribution',
     NEW_JOINER: 'New joiners',
     RESIGNATION: 'Resignation',
+    TEMPORARY_VACANCY: 'Temporary vacancy',
+    REDUCED_HEADCOUNT: 'Reduced headcount',
   };
   const teamLabel = (i) => `<span class="team-label">${teamIcon(i)}${teams[i]}</span>`;
   let downloads = {},
@@ -646,6 +648,8 @@ export default function planner({ parentElement, data: d, setStateValue }) {
       VERTEX_REDEPLOYMENT:
         'Move selected numbers of reps and eligible providers from both OTC teams to Vertex.',
       NEW_JOINER: 'Add reps to the selected team with reduced capacity while they ramp up.',
+      TEMPORARY_VACANCY: 'Cover the selected reps until their return date, when their original assignments resume.',
+      REDUCED_HEADCOUNT: 'Remove the selected positions and redistribute their accounts.',
       RESIGNATION: 'Vacate the selected reps and find new owners for their providers.',
       TERRITORY_REDISTRIBUTION:
         'Move six providers from the largest territory by HCP count to its nearest neighbor.',
@@ -664,14 +668,16 @@ export default function planner({ parentElement, data: d, setStateValue }) {
             field('HCPs from ' + name, number('hcp' + (i + 1), form['hcp' + (i + 1)] ?? 25, 5, 60)),
         )
         .join('');
-    if (s.template === 'RESIGNATION')
-      extra = `<fieldset><legend>Reps leaving the team</legend>${[...d.reps]
+    if (['RESIGNATION', 'REDUCED_HEADCOUNT', 'TEMPORARY_VACANCY'].includes(s.template))
+      extra = `<fieldset><legend>Affected representatives</legend>${[...d.reps]
         .sort((a, b) => a.rep_id.localeCompare(b.rep_id))
         .map(
           (r) =>
-            `<label><input type="checkbox" name="reps" value="${esc(r.rep_id)}" ${(form.reps || ['R001', 'R002']).includes(r.rep_id) ? 'checked' : ''}>${esc(r.rep_id + ' · ' + r.team_id)}</label>`,
+            `<label><input type="checkbox" name="reps" value="${esc(r.rep_id)}" ${(form.reps || []).includes(r.rep_id) ? 'checked' : ''}>${esc(r.rep_id + ' · ' + r.team_id)}</label>`,
         )
         .join('')}</fieldset>`;
+    if (s.template === 'TEMPORARY_VACANCY')
+      extra = field('Return date', input('end_date', form.end_date || '', 'type="date" required')) + extra;
     return (
       card(
         head('Staffing and territory changes', icon('layers', 22)) +
@@ -718,8 +724,11 @@ export default function planner({ parentElement, data: d, setStateValue }) {
   }
   function compare() {
     if (!run) return empty('Compare workload, travel, coverage and R4 disruption across plans.');
+    if (!run.verified)
+      return card(head('Plan withheld') + info('No handovers were released. Check the solver details and revise the scenario.') +
+        jsonBlock('Verification', run.report.independent_verification) + jsonBlock('Solver report', run.report));
     const scenarios = run.comparison.map((a, i) => ({
-      plan: ['Baseline', 'After change', 'Greedy', 'CP-SAT'][i],
+      plan: ['Baseline', 'After change', 'Greedy · ' + run.greedyReport.overall_status, 'CP-SAT'][i],
       ...a,
       disruption: a.r4_disruption.r4_disruption_rate_pct,
     }));
@@ -761,6 +770,7 @@ export default function planner({ parentElement, data: d, setStateValue }) {
     );
   }
   function handovers() {
+    if (run && !run.verified) return card(head('Handovers withheld') + info('The plan failed verification. Review the comparison before retrying.'));
     const rows = run?.handovers || [];
     const hits = d.hits ?? d.sop;
     downloads.handover_checklist = rows;
@@ -830,7 +840,7 @@ export default function planner({ parentElement, data: d, setStateValue }) {
       card(
         head('Validate a file', icon('file-spreadsheet', 22)) +
           info(
-            'Preview CSV or XLSX files without changing the baseline. Select the target schema before choosing a file.',
+            'Preview CSV or XLSX files without changing the baseline. Use demo or sample market IDs, or validate a territories file first to set a custom directory for this session.',
           ) +
           `<form id="upload"><div class="fields">${field('Target schema', select('schema', ['territories', 'reps', 'hcps', 'territory_period'], p?.table_type, 'Schema'))}${field('Local file', '<input name="file" type="file" accept=".csv,.xlsx" required>')}</div><button class="primary">${icon('upload', 16)}Preview file</button></form>` +
           (p

@@ -7,6 +7,8 @@ Run locally:
 from __future__ import annotations
 
 import re
+from datetime import date
+from threading import Lock
 from typing import Any, Dict, List, Optional
 
 import pandas as pd
@@ -23,7 +25,7 @@ from src.sfe.metrics import (
     summarize_scenario_kpis,
 )
 from src.sfe.model import PlanningDataset, find_overlapping_assignments, reconcile_sales
-from src.sfe.optimizer import optimize_scenario
+from src.sfe.optimizer import optimize_scenario, plan_verified
 from src.sfe.scenarios import ScenarioSpec, apply_scenario
 
 
@@ -33,6 +35,8 @@ SCENARIO_ID_RE = re.compile(r"^[A-Za-z0-9_-]{3,48}$")
 class AppState:
     def __init__(self) -> None:
         self.config = PlanningConfig()
+        self.lock = Lock()
+        self.verified = set()
         self.baseline: Optional[PlanningDataset] = None
         self.scenarios: Dict[str, PlanningDataset] = {}
         self.scenario_specs: Dict[str, ScenarioSpec] = {}
@@ -78,8 +82,8 @@ class ScenarioCreateRequest(BaseModel):
     end_date: Optional[str] = None
     selected_reps: List[str] = Field(default_factory=list)
     team_id: Optional[str] = None
-    new_joiner_count: int = 1
-    ramp_factor: float = Field(0.5, ge=0.0, le=1.0)
+    new_joiner_count: int = Field(1, ge=1, le=10)
+    ramp_factor: float = Field(0.5, ge=0.1, le=1.0)
     locked_hcps: List[str] = Field(default_factory=list)
     vertex_reps_from_otc1: int = Field(4, ge=0, le=20)
     vertex_reps_from_otc_gen: int = Field(4, ge=0, le=20)
@@ -95,7 +99,7 @@ class OptimizeRequest(BaseModel):
     allow_unserved_fallback: bool = False
     solver_time_limit_seconds: float = Field(8.0, ge=0.5, le=60.0)
     max_utilization_limit: float = Field(1.15, ge=0.5, le=2.5)
-    effective_date: str = Field("2025-01-01", examples=["2025-01-01"])
+    effective_date: Optional[str] = None
 
 
 def _validate_scenario_id(scenario_id: str) -> None:
@@ -127,6 +131,8 @@ def get_baseline(
     include_reps: bool = Query(False),
     include_territories: bool = Query(False),
 ) -> Dict[str, Any]:
+    if underload_threshold >= overload_threshold:
+        raise HTTPException(400, "Underload threshold must be below overload threshold.")
     baseline = state.ensure_baseline()
     cfg = PlanningConfig(
         overload_utilization_threshold=overload_threshold,
@@ -190,9 +196,12 @@ def create_scenario(req: ScenarioCreateRequest) -> Dict[str, Any]:
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-    state.scenarios[req.scenario_id] = scen_ds
-    state.scenario_specs[req.scenario_id] = spec
-    state.scenario_meta[req.scenario_id] = info
+    with state.lock:
+        if req.scenario_id in state.scenarios:
+            raise HTTPException(409, "Scenario ID already exists. Choose a new ID.")
+        state.scenario_specs[req.scenario_id] = spec
+        state.scenario_meta[req.scenario_id] = info
+        state.scenarios[req.scenario_id] = scen_ds
 
     kpis = summarize_scenario_kpis(scen_ds, scenario_id=req.scenario_id, as_of_date=req.effective_date, config=state.config)
     return {
@@ -219,7 +228,11 @@ def optimize(req: OptimizeRequest) -> Dict[str, Any]:
         solver_time_limit_seconds=req.solver_time_limit_seconds,
         max_utilization_limit=req.max_utilization_limit,
     )
-    scen_ds = state.scenarios[req.scenario_id]
+    spec = state.scenario_specs[req.scenario_id]
+    if req.effective_date is not None and req.effective_date != spec.effective_date:
+        raise HTTPException(400, "Optimization date must match the scenario effective date.")
+    # Re-plan from the original shock so a previous optimization cannot affect this run.
+    scen_ds, _ = apply_scenario(state.ensure_baseline(), spec, config=state.config)
     opt_ds, report = optimize_scenario(
         scen_ds,
         scenario_id=req.scenario_id,
@@ -227,13 +240,16 @@ def optimize(req: OptimizeRequest) -> Dict[str, Any]:
         preset=req.preset,
         method=req.method,
         allow_unserved_fallback=req.allow_unserved_fallback,
-        effective_date=req.effective_date,
+        effective_date=spec.effective_date,
     )
-    # Save optimized copy isolated under the scenario
-    state.scenarios[req.scenario_id] = opt_ds
+    if not plan_verified(report):
+        raise HTTPException(409, detail={"message": "Plan failed verification. No changes saved.", "report": report})
+    with state.lock:
+        state.scenarios[req.scenario_id] = opt_ds
+        state.verified.add(req.scenario_id)
 
     baseline_kpis = summarize_scenario_kpis(state.ensure_baseline(), scenario_id="BASELINE", config=cfg)
-    opt_kpis = summarize_scenario_kpis(opt_ds, scenario_id=req.scenario_id, as_of_date=req.effective_date, config=cfg)
+    opt_kpis = summarize_scenario_kpis(opt_ds, scenario_id=req.scenario_id, as_of_date=spec.effective_date, config=cfg)
     return {
         "scenario_id": req.scenario_id,
         "optimization_report": report,
@@ -251,6 +267,15 @@ def get_handovers(scenario_id: str, as_of_date: Optional[str] = Query(None)) -> 
             detail=f"Scenario '{scenario_id}' not found. Create it first via POST /scenarios.",
         )
     spec = state.scenario_specs[scenario_id]
+    if as_of_date is not None:
+        try:
+            day = date.fromisoformat(as_of_date)
+            if day.isoformat() != as_of_date or not 1678 <= day.year < 2200:
+                raise ValueError
+        except ValueError as exc:
+            raise HTTPException(400, "Use a valid checklist date in YYYY-MM-DD format.") from exc
+    if scenario_id not in state.verified:
+        raise HTTPException(409, "Run and verify the scenario before requesting handovers.")
     ho_df = generate_handover_checklist(
         state.scenarios[scenario_id],
         scenario_id=scenario_id,

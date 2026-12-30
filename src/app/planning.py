@@ -14,6 +14,7 @@ from src.sfe.config import (
     EXPORTS_DIR,
     GENERATED_DATA_DIR,
     RAW_DATA_DIR,
+    REPO_ROOT,
     PlanningConfig,
 )
 from src.sfe.data_gen import build_planning_dataset
@@ -32,7 +33,7 @@ from src.sfe.model import (
     get_active_assignments_on,
     reconcile_sales,
 )
-from src.sfe.optimizer import optimize_scenario
+from src.sfe.optimizer import optimize_scenario, plan_verified
 from src.sfe.scenarios import ScenarioSpec, apply_scenario
 
 
@@ -133,6 +134,7 @@ def simulate(ds, cfg, inputs):
         scenario_type=template,
         name=template.replace("_", " ").title(),
         effective_date=when,
+        end_date=inputs.get("end_date"),
         selected_reps=selected,
         team_id=inputs.get("team"),
         new_joiner_count=int(inputs.get("count", 2)),
@@ -157,11 +159,15 @@ def simulate(ds, cfg, inputs):
         allow_unserved_fallback=bool(inputs.get("fallback")),
         effective_date=when,
     )
+    if not plan_verified(report):
+        return dict(inputs=inputs, info=info, report=report, greedyReport=greedy_report,
+                    handovers=[], owners=[], comparison=[], verified=False)
     owners = get_active_assignments_on(plan.fact_assignments, when, sid)
     base = metrics(ds, cfg, when=when)
     optimized = metrics(plan, cfg, sid, when)
     return dict(
         inputs=inputs,
+        verified=True,
         info=info,
         report=report,
         greedyReport=greedy_report,
@@ -188,6 +194,8 @@ def action(state, ds, req):
         return "Settings saved. Planning metrics refreshed."
     if op == "simulate":
         state["run"] = simulate(ds, state["config"], req["inputs"])
+        if not state["run"]["verified"]:
+            return "Plan failed verification. Review the solver report before retrying."
         return "Scenario completed."
     if op == "sop":
         state["hits"] = search_sop_sections(req["query"], top_k=5)
@@ -225,9 +233,25 @@ def action(state, ds, req):
                     for p in proposal.fuzzy_suggestions
                 }
             )
+        foreign_keys = None
+        if proposal.table_type != "territories":
+            directory = state.get("territory_directory")
+            if directory is None:
+                # Built-in directories support the demo and the public validation sample.
+                directory = set(pd.read_csv(REPO_ROOT / "Data/examples/markets.csv").territory_id)
+                if ds is not None:
+                    directory.update(ds.dim_territories.territory_id)
+            foreign_keys = {"territory_id": directory}
         result = validate_and_clean(
-            frame, proposal.table_type, mapping, confirm_ambiguous=req["confirm"]
+            frame, proposal.table_type, mapping, foreign_keys=foreign_keys,
+            confirm_ambiguous=req["confirm"]
         )
+        if proposal.table_type == "territories":
+            if result.summary["accepted_rows"] and not result.summary["rejected_rows"]:
+                state["territory_directory"] = set(result.accepted_df.territory_id)
+                result.warnings.append("This directory now applies to subsequent previews in this session.")
+            else:
+                result.warnings.append("Directory unchanged. Fix any rejected rows before using this directory.")
         state["preview"].update(
             summary=result.summary,
             errors=result.errors,

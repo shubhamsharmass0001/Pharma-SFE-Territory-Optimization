@@ -2,7 +2,7 @@
 
 **Repository:** `https://github.com/TheChoudhari/Pharma-SFE-Territory-Optimization`  
 **Audit Date:** 2026-12-28  
-**Disclaimer:** This repository contains **100% synthetic data** created for portfolio and educational purposes. It does not represent Dr. Reddy's Laboratories internal data, policies, physicians, or commercial results. Team labels (`PAIN-1`, `OTC-1`, `OTC GEN`, `Vertex`) are scenario labels only.
+The planning dataset is synthetic. The separate [public sample](../Data/examples/) contains regional revenue figures for validation. No internal company records are used.
 
 ---
 
@@ -10,10 +10,10 @@
 
 | Path | Role | Status |
 |---|---|---|
-| `src/generate_pharma_data.py` | Original synthetic dataset generator (6 tables, 24 months) | Preserved; note hardcoded `/home/claude/pharma_data` output path |
-| `src/pharma_sql_analysis.py` | Original DuckDB 6-module SQL analysis (M1–M6) | Preserved; note hardcoded `/home/claude/...` paths |
+| `src/generate_pharma_data.py` | Original synthetic dataset generator (6 tables, 24 months) | Uses the configurable outputs directory |
+| `src/pharma_sql_analysis.py` | Original DuckDB 6-module SQL analysis (M1–M6) | Uses the configurable outputs directory |
 | `Data/raw/*.csv` | Bundled synthetic raw tables (50 territories, 80 reps, 500 HCPs, 6 products, 5,701 sales, 17,019 call logs) | Unchanged original files |
-| `Data/analysis/*.csv` | Pre-computed M1–M6 analytical outputs, `state_map_data.csv`, `kpi_summary.csv` | Unchanged original files |
+| `Data/analysis/*.csv` | Pre-computed M1–M6 analytical outputs, `state_map_data.csv`, `kpi_summary.csv` | Corrected the 2024 revenue total |
 | `screenshots/*.png` | Power BI dashboard screenshots (Executive Summary, Whitespace Analysis) | Preserved |
 | `requirements.txt` | Original 6 dependencies (`pandas`, `numpy`, `duckdb`, `faker`, `matplotlib`, `geopandas`) | Extended with planning/API/UI/optimizer dependencies |
 
@@ -38,12 +38,12 @@
 
 ### Observed Discrepancies vs. Existing README
 1. **Unassigned territories:** 10 of 50 territories have **0 reps** and **0 sales** because `generate_pharma_data.py` sampled rep territories with replacement (`np.random.choice(territory_ids, N_REPS)`). One territory has 8 reps. Consequently `Data/analysis/m1_sales_performance.csv` has only **40 rows** (not 50).
-2. **FY2024 vs. 2-year revenue:** README states `FY2024 Revenue: ~$14.3M`. Actual `sales.csv` totals are:
+2. The executive summary now separates calendar-year revenue from the two-year total.
    - `2023`: **\$7,207,992.61**
    - `2024`: **\$7,064,693.71**
    - `Combined (2023–2024)`: **\$14,272,686.32**
 3. **US state count:** `territories.csv` contains **24** unique US states, while `Data/analysis/state_map_data.csv` contains **23** rows (matching the README claim of 23 states).
-4. **Hardcoded paths:** Both `src/generate_pharma_data.py` and `src/pharma_sql_analysis.py` reference `/home/claude/...` rather than repository-relative paths.
+4. The standalone scripts share the repository’s `outputs/` directory by default. Set `SFE_LEGACY_DIR` to change it.
 5. **PII-like synthetic names:** `reps.csv` (`rep_name`) and `physicians.csv` (`hcp_name`) contain Faker names. The new planning layer uses **pseudonymous IDs only** (`R001`, `H0001`, `T001`, etc.) and never passes raw names to APIs, exports, or optional AI summaries.
 6. **US states are NOT Russian operational data:** The original `state` column uses US abbreviations. The new planning model generates coherent **fictional coordinates** `(x_km, y_km)` / fictional grid lat/lon explicitly labeled as simulated, never presenting US states as another country's geography.
 

@@ -10,7 +10,7 @@ from typing import Any, Dict, List, Optional
 import pandas as pd
 
 from .config import DOCS_DIR, PlanningConfig
-from .model import PlanningDataset
+from .model import PlanningDataset, capacity_on
 
 
 def generate_handover_checklist(
@@ -61,7 +61,7 @@ def generate_handover_checklist(
     s_act = s[(s["_st"] <= eff_ts) & (eff_ts < s["_en"])]
 
     # Active reps set to detect absent outgoing rep
-    scen_cap = dataset.fact_rep_capacity[dataset.fact_rep_capacity["scenario_id"] == scenario_id]
+    scen_cap = capacity_on(dataset, scenario_id, effective_date)
     active_rep_set = set(
         scen_cap[scen_cap["is_active"].fillna(True).astype(bool)]["rep_id"]
     ) if not scen_cap.empty else set()
