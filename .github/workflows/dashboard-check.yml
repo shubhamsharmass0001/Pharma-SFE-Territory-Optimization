@@ -1,0 +1,74 @@
+name: Check live dashboard
+
+on:
+  schedule:
+    - cron: '23 */4 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/dashboard-check.yml'
+      - 'src/**'
+      - 'Data/**'
+      - 'requirements.txt'
+
+permissions: {}
+
+jobs:
+  interview:
+    if: github.repository == 'shubhamsharmass0001/Pharma-SFE-Territory-Optimization'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - name: Install browser driver for the runner's Chrome
+        run: npm install --ignore-scripts --no-audit --no-fund --no-save playwright-core@1.58.2
+      - name: Check public results and open territory planning
+        run: |
+          node <<'JS'
+          const { chromium } = require('playwright-core');
+          const { setTimeout: delay } = require('node:timers/promises');
+          const url = 'https://pharma-sfe-ss.streamlit.app/?view=dr-reddys';
+
+          async function check(browser) {
+            const page = await browser.newPage();
+            const start = Date.now();
+            try {
+              await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 45000 });
+              let woke = false;
+              while (Date.now() - start < 120000) {
+                const wake = page.getByRole('button', { name: /yes, get this app back up/i });
+                if (!woke && await wake.isVisible()) {
+                  console.warn('::warning::Streamlit was sleeping. Requesting a restart.');
+                  await wake.click();
+                  woke = true;
+                }
+                // Community Cloud embeds the dashboard in a frame that can be replaced on startup.
+                for (const frame of page.frames()) {
+                  const fiscal = frame.getByRole('combobox', { name: 'Fiscal quarter' });
+                  if (!await fiscal.isVisible()) continue;
+                  await frame.getByText('Global Generics by market', { exact: true }).waitFor();
+                  console.log('Public results displayed in', Date.now() - start, 'ms');
+                  await frame.locator('button[data-do="go"][data-val="Dashboard"]:visible').first().click();
+                  await frame.getByText('Total sales', { exact: true }).waitFor({ timeout: 45000 });
+                  await frame.getByText('Sales performance', { exact: true }).waitFor();
+                  console.log('Territory planning displayed in', Date.now() - start, 'ms total');
+                  return;
+                }
+                await delay(1000);
+              }
+              throw new Error('No fiscal quarter selector appeared on the interview page');
+            } finally {
+              await page.close();
+            }
+          }
+
+          async function main() {
+            const browser = await chromium.launch({ channel: 'chrome' });
+            try {
+              await check(browser);
+            } finally {
+              await browser.close();
+            }
+          }
+          main().catch(error => { console.error(error); process.exitCode = 1; });
+          JS
